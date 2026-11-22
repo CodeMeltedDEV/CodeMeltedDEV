@@ -1,6 +1,5 @@
 {
   "name": "CodeMeltedDEV",
-
   "favicon": "https://js.codemelted.com/assets/favicon/favicon.ico",
   "customDescription": "The CodeMeltedDEV Project aims to give software engineers the ability to deliver on this full stack engineering premise.",
   "customImage": "https://codemelted.dev/assets/images/logo-codemelted-dev.png",
@@ -15,7 +14,7 @@
   "hideGenerator": true,
   "router": "structure-dir",
   "entryPoints": [
-    "./codemelted.js"
+    "./codemelted.js/index.js"
   ],
   "plugin": [
     "./assets/js/typedoc-og-plugin.js",

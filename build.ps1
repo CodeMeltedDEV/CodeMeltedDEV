@@ -84,9 +84,11 @@ function main {
       -ErrorAction Stop
     Copy-Item $PSScriptRoot/assets $PSScriptRoot/dev -Force -Recurse `
       -ErrorAction Stop
-    Copy-Item $PSScriptRoot/codemelted.js $PSScriptRoot/assets/js -Force `
-      -ErrorAction Stop
-    Copy-Item $PSScriptRoot/codemelted.js $PSScriptRoot/tests -Force `
+    # Copy-Item $PSScriptRoot/codemelted.js $PSScriptRoot/assets/js -Force `
+    #   -ErrorAction Stop
+    # Copy-Item $PSScriptRoot/codemelted.js $PSScriptRoot/tests -Force `
+    #   -ErrorAction Stop
+    Copy-Item $PSScriptRoot/codemelted.js/ $PSScriptRoot/dev/ -Force -Recurse `
       -ErrorAction Stop
     Copy-Item $PSScriptRoot/tests $PSScriptRoot/dev -Force -Recurse `
       -ErrorAction Stop

@@ -7,7 +7,7 @@ import {
   storage_set,
   ui_document,
   ui_open
-} from "./codemelted.js";
+} from "/codemelted.js/index.js";
 
 // ============================================================================
 // [INDIVIDUAL PAE CONTROLS] ==================================================

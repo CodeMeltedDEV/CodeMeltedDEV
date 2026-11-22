@@ -98,13 +98,7 @@ Any complicated JavaScript full-stack solution should utilize ES6 modules. This 
 // @ts-check
 // ============================================================================
 /**
- * <mark>Add Image Tag if you have one.</mark>
- *
- * | Key       | Value                                                        |
- * | --------- | ------------------------------------------------------------ |
- * | AUTHOR    | EMAIL / WEBSITE                                              |
- * | COPYRIGHT | © YYYY NAME. All Rights Reserved.                            |
- * | VERSION   | v26.X.Y (Last Updated YYYY-DD-MM)                            |
+ * <mark>Put an image header or title header title here.</mark>
  *
  * <mark>Introduce the module.</mark>
  *
@@ -120,27 +114,35 @@ Any complicated JavaScript full-stack solution should utilize ES6 modules. This 
  *
  * <mark>Identify how to use the repo once getting started is done.</mark>
  *
- * ## TODOS
- *
- * - <mark>Track things that need changing.</mark>
- *
- * # LICENSE
- *
- * <mark>Identify the license that governs this repo.</mark>
- *
- * @module starter_module
+ * @module async
+ * @author [Name](mailto:email@email.com)
+ * @see [Async Use Case](/Domain_Use_Cases/Async/)
+ * <h4>License</h4>
+ * <mark>PUT YOUR LICENSE TEXT HERE</mark>
  */
+// ============================================================================
+// [MODULE IMPORTS] ===========================================================
+// ============================================================================
+
+// Put the module imports here.
+
 // =============================================================================
-// [MODULE CORE] ===============================================================
+// [DATA IMPLEMENTATION] =======================================================
 // =============================================================================
 
-// Put your module privates here
+// Put module data implementations here. This can be both public / private.
+
+// =============================================================================
+// [HELPER FUNCTIONS] ==========================================================
+// =============================================================================
+
+// Put module private functions here.
 
 // =============================================================================
 // [PUBLIC API] ================================================================
 // =============================================================================
 
-// Put exports below here.
+// Put the module public module's here. The main API.
 ```
 
 ## Linux / Unix Shell Script

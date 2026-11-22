@@ -1,10 +1,21 @@
 {
   "compilerOptions": {
-    "outDir": "docs",
+    "rootDir": ".",
+    "noEmit": true,
     "allowJs": true,
     "checkJs": true
   },
   "files": [
-    "./codemelted.js",
+    "./codemelted.js/async.js",
+    "./codemelted.js/core.js",
+    "./codemelted.js/database.js",
+    "./codemelted.js/disk.js",
+    "./codemelted.js/hardware.js",
+    "./codemelted.js/logger.js",
+    "./codemelted.js/math.js",
+    "./codemelted.js/network.js",
+    "./codemelted.js/storage.js",
+    "./codemelted.js/ui.js",
+    "./codemelted.js/index.js"
   ]
 }
