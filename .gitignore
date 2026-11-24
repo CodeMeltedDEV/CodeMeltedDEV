@@ -17,9 +17,6 @@ rustc-ice.log
 # Ignore the Cargo.lock file
 Cargo.lock
 
-# Ignore the codemelted.js within the tests directory
-tests/codemelted.js
-
 # Ignore our compiled binaries
 dev/
 dist/
@@ -27,11 +24,6 @@ node_modules/
 
 # Stupid mac os files to not check into source control
 .DS_Store
-
-# Ignore files I do to build widgets
-codemelted_playground.html
-blogger_widgets.js
-assets/js/codemelted.js
 
 # Ignore articles from repo minus the index.md
 /documents/articles/

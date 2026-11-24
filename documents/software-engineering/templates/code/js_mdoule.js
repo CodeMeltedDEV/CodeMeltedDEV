@@ -17,9 +17,9 @@
  *
  * <mark>Identify how to use the repo once getting started is done.</mark>
  *
- * @module async
+ * @module module_name
  * @author [Name](mailto:email@email.com)
- * @see [Async Use Case](/Domain_Use_Cases/Async/)
+ * @see [Reference Name](/reference_location/)
  * <h4>License</h4>
  * <mark>PUT YOUR LICENSE TEXT HERE</mark>
  */

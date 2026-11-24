@@ -1,2 +1,7 @@
 [build]
-rustdocflags = ["--extend-css", "../assets/css/scrollbar.css"]
+rustdocflags = [
+  "--html-in-header",
+  "../assets/template/cargo-header.html",
+  "--extend-css",
+  "../assets/css/scrollbar.css"
+]

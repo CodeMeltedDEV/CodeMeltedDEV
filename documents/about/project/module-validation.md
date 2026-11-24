@@ -11,7 +11,7 @@ twitter_site: "@CodeMeltedDEV"
 <cm-page-header title="Module Validation"></cm-page-header>
 
 <center>
-  <button style="cursor: pointer;" onclick="open_test('/tests/browser-tester.html');">codemelted.js Browser Tester</button>
+  <button style="cursor: pointer;" onclick="open_test('/codemelted.js/tests/browser-tester.html');">codemelted.js Browser Tester</button>
   <br><br>
 </center>
 
@@ -23,7 +23,7 @@ twitter_site: "@CodeMeltedDEV"
   function open_test(url) {
     document.getElementById("frm_test").src = url;
   }
-  open_test("/tests/browser-tester.html");
+  open_test("/codemelted.js/tests/browser-tester.html");
 </script>
 
 <cm-page-footer></cm-page-footer>

@@ -1,9 +1,4 @@
 // ============================================================================
-//! | Key       | Value                                                       |
-//! | --------- | ----------------------------------------------------------- |
-//! | AUTHOR    | mark.shaffer@codemelted.com / codemelted.dev            |
-//! | COPYRIGHT | © 2025-Present Mark Shaffer. All Rights Reserved.           |
-//!
 //! # FEATURES
 //!
 //! <mark>TBD</mark>
@@ -16,15 +11,11 @@
 //!
 //! <mark>TBD</mark>
 //!
-//! # TODOS
-//!
-//! <mark>TBD</mark>
-//!
 //! # LICENSE
 //!
 //! MIT License
 //!
-//! © 2025-2026 Mark Shaffer. All Rights Reserved.
+//! © 2025-Pres. Mark Shaffer. All Rights Reserved.
 //!
 //! Permission is hereby granted, free of charge, to any person obtaining a
 //! copy of this software and associated documentation files (the "Software"),
@@ -43,62 +34,71 @@
 //! LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 //! FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 //! DEALINGS IN THE SOFTWARE.
+#![doc(html_logo_url = "/assets/favicon/apple-touch-icon.png")]
 // ============================================================================
-// [MODULE CORE IMPLEMENTATION] ===============================================
+// [MODULE USE STATEMENTS] ====================================================
 // ============================================================================
-#![doc(html_logo_url =
-  "https://codemelted.com/assets/favicon/apple-touch-icon.png")]
 
-mod module_core {
-  use std::sync::Mutex;
-  pub type CObject = serde_json::Value;
+mod async_io;
+mod json;
+mod types;
 
-
-  static LAST_RESULT: Mutex<Option<CResult>> = Mutex::new(None);
-
-  pub fn set_last_result(result: CResult) {
-    let mut result_mutex = LAST_RESULT.lock().unwrap();
-    *result_mutex = Some(result)
+use std::{
+  ffi::{
+    CStr,
+    CString,
+    c_char
+  },
+  sync::{
+    Mutex,
+    OnceLock
   }
+};
 
-  #[derive(Clone, Debug)]
-  pub struct CResult {
-    error: Option<String>,
-    value: Option<CObject>,
-  }
-  impl CResult {
-    pub fn new(
-        error: Option<String>,
-        value: Option<CObject>
-    ) -> CResult {
-      if error.is_some() && value.is_some() {
-        panic!(
-          "API Violation (CResult) - cannot have both error and value set."
-        );
-      }
-      CResult {
-        error,
-        value
-      }
-    }
+use crate::types::{
+  CModuleFnRequestSignature,
+  CModuleFnSupportedSignature
+};
 
-    pub fn is_error(&self) -> bool {
-      self.error.is_some()
-    }
+// ============================================================================
+// [DATA IMPLEMENTATION] ======================================================
+// ============================================================================
 
-    pub fn is_ok(&self) -> bool {
-      self.value.is_some()
-    }
+/// Provides the ability to export the static library API utilizing functions
+/// with and without a return type.
+macro_rules! ffi {
+  ($(
+    pub extern "C" fn $name:ident ( $($arg:tt)* ) $(-> $ret:ty)? $body:block
+  )*) => {
+    $(
+      #[unsafe(no_mangle)]
+      pub extern "C" fn $name ( $($arg)* ) $(-> $ret)? $body
+    )*
+  };
+}
 
-    pub fn stringify(&self) -> String {
-      let obj = serde_json::json!({
-        "is_error": self.error.is_some(),
-        "error": self.error,
-        "is_ok": self.value.is_some(),
-        "value": self.value
-      });
-      obj.to_string()
-    }
+pub type CModuleFfiCB = extern "C" fn(response: *const c_char);
+
+type CModuleEntry = (CModuleFnSupportedSignature, CModuleFnRequestSignature);
+
+const MODULES: &[CModuleEntry] = &[
+  // Register module handlers here, e.g.:
+  // (test::supports, test::request),
+];
+
+static FFI_CB: OnceLock<Mutex<Option<CModuleFfiCB>>> = OnceLock::new();
+
+fn ffi_cb_slot() -> &'static Mutex<Option<CModuleFfiCB>> {
+  FFI_CB.get_or_init(|| Mutex::new(None))
+}
+
+fn ffi_bridge_cb(response: CModuleResponse) {
+  let Ok(guard) = ffi_cb_slot().lock() else { return };
+  let Some(cb) = *guard else { return };
+
+  let sanitized = response.stringify().replace('\0', "");
+  if let Ok(c_str) = CString::new(sanitized) {
+    cb(c_str.as_ptr());
   }
 }
 
@@ -106,93 +106,93 @@ mod module_core {
 // [CRATE PUBLIC API] =========================================================
 // ============================================================================
 
-pub mod api {
-  pub use crate::module_core::CResult;
+pub use json::CObject;
+pub use types::{
+  CModuleCB,
+  CModuleErrorCode,
+  CModuleId,
+  CModuleRequest,
+  CModuleResponse
+};
 
-  /// Provides the ability to export the static library API utilizing functions
-  /// with and without a return type.
-  macro_rules! ffi {
-    ($(
-      pub extern "C" fn $name:ident ( $($arg:tt)* ) $(-> $ret:ty)? $body:block
-    )*) => {
-      $(
-        #[unsafe(no_mangle)]
-        pub extern "C" fn $name ( $($arg)* ) $(-> $ret)? $body
-      )*
-    };
+pub fn init(cb: CModuleCB) -> CModuleErrorCode {
+  async_io::init(cb)
+}
+
+pub fn request(id: CModuleId, data: CModuleRequest) -> CModuleErrorCode {
+  let Some((_, handler)) = MODULES.iter().find(|(supports, _)| supports(id)) else {
+    return CModuleErrorCode::RequestIdInvalid;
+  };
+  async_io::request(*handler, id, data)
+}
+
+pub fn shutdown() -> CModuleErrorCode {
+  if let Ok(mut guard) = ffi_cb_slot().lock() {
+    *guard = None;
   }
-  pub(crate) use ffi;
-
-  pub fn request() -> bool {
-    false
-  }
-  pub fn response() -> Option<CResult> {
-    // LAST_RESULT.clone()
-    None
-  }
-
-
-  pub fn response_size() -> usize {
-    // if LAST_RESULT.is_none() {
-    //   return 0;
-    // }
-    // LAST_RESULT.is_some().to_string().len()
-    0
-  }
-
+  async_io::shutdown()
 }
 
 // ============================================================================
-// [STATIC LIB API] ===========================================================
+// [LIB PUBLIC API] ===========================================================
 // ============================================================================
 
-use std::os::raw::c_char;
-use crate::module_core::CResult;
-
-api::ffi! {
-
-  pub extern "C" fn codemelted_lib_request() -> bool {
-    false
-  }
-
-  pub extern "C" fn codemelted_lib_response(
-      result: *mut c_char,
-      size: usize
-  ) -> bool {
-    // Make sure the raw pointer provided is not null, signal error and
-    // capture that error.
-    if result.is_null() {
-      let result = CResult::new(
-        Some(String::from(
-          "codemelted_lib_response() received a null [result] parameter."
-        )),
-        None
-      );
-      module_core::set_last_result(result);
-      return false;
-    } else if size >= codemelted_lib_response_size() {
-      // TODO: add an error dealing with not big enough buffer.
-      return false;
-    }
-
-    let stringified = match crate::api::response() {
-      Some(v) => {
-        v.stringify()
-      },
-      None => "".to_string(),
+ffi! {
+  pub extern "C" fn codemelted_init(cb: Option<CModuleFfiCB>) -> u32 {
+    let Some(cb) = cb else {
+      return CModuleErrorCode::ModuleRequestNull as u32;
     };
 
-    unsafe {
-      std::ptr::copy_nonoverlapping(
-        stringified.as_ptr() as *const std::os::raw::c_char,
-        result,
-        stringified.len()
-      );
+    let Ok(mut guard) = ffi_cb_slot().lock() else {
+      return CModuleErrorCode::ModuleBusy as u32;
+    };
+
+    if guard.is_some() {
+      return CModuleErrorCode::ModuleAlreadyInitialized as u32;
     }
-    true
+
+    *guard = Some(cb);
+    drop(guard);
+
+    let status = crate::init(ffi_bridge_cb);
+    if status != CModuleErrorCode::Success {
+      if let Ok(mut guard) = ffi_cb_slot().lock() {
+        *guard = None;
+      }
+    }
+    status as u32
   }
 
-  pub extern "C" fn codemelted_lib_response_size() -> usize {
-    crate::api::response_size()
+  pub extern "C" fn codemelted_request(id: u32, data: *const c_char) -> u32 {
+    let Some(request_id) = CModuleId::from_id(id) else {
+      return CModuleErrorCode::RequestIdInvalid as u32;
+    };
+
+    if data.is_null() {
+      return CModuleErrorCode::ModuleRequestNull as u32;
+    }
+
+    let Ok(raw_str) = (unsafe { CStr::from_ptr(data) }).to_str() else {
+      return CModuleErrorCode::ModuleRequestMalformed as u32;
+    };
+
+    let Some(request_obj) = json::parse(raw_str) else {
+      return CModuleErrorCode::ModuleRequestParseError as u32;
+    };
+
+    crate::request(request_id, request_obj) as u32
   }
+
+  pub extern "C" fn codemelted_shutdown() -> u32 {
+    crate::shutdown() as u32
+  }
+}
+
+// ============================================================================
+// [UNIT TEST DEFINITIONS] ====================================================
+// ============================================================================
+
+#[cfg(test)]
+mod tests {
+
 }

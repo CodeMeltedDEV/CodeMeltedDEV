@@ -1,0 +1,17 @@
+<!-- Wrap your custom component in a standard div -->
+<div id="cm-header-wrapper" style="margin-top: 25px; margin-bottom: 25px; width: 100%;">
+  <script type="module" src="/assets/js/app.js"></script>
+  <cm-page-header></cm-page-header>
+</div>
+
+<script>
+  window.addEventListener("load", () => {
+    const wrapper = document.getElementById("cm-header-wrapper");
+    const main = document.querySelector(".main-heading");
+
+    // Guard against null so "null" text is never inserted
+    if (wrapper && main) {
+      main.before(wrapper);
+    }
+  });
+</script>

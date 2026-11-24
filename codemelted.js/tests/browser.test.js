@@ -58,7 +58,7 @@ import {
   PROTOCOL_EVENT,
   AVAILABILITY_REQUEST,
   runtime_available
-} from "./codemelted.js";
+} from "/codemelted.js/index.js";
 
 logger_level(LOGGER.Off);
 mocha.setup('bdd');
@@ -247,7 +247,7 @@ describe("ASYNC USE CASE VALIDATION", () => {
     let worker = async_worker({
       name: "worker_protocol",
       rx_handler: rx_handler,
-      url: "./worker.test.js"
+      url: "/codemelted.js/tests/worker.test.js"
     });
     worker.post_message("test_post_message");
     await async_sleep(100);
