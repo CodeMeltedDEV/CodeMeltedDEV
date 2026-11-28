@@ -104,12 +104,13 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
 
       match job {
         Ok(job) => {
+          let request_id = job.req.request_id.clone();
           let module_request = job.req.module_request.clone();
           let result = panic::catch_unwind(AssertUnwindSafe(|| {
             (job.handler)(job.req)
           }));
 
-          let response = match result {
+          let mut response = match result {
             Ok(resp) => resp,
             Err(err) => {
               let msg = if let Some(s) = err.downcast_ref::<&'static str>() {
@@ -124,6 +125,7 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
             }
           };
 
+          response.set_request_id(request_id);
           cb(response);
         }
         Err(_) => break,

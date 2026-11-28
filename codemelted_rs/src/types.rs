@@ -60,6 +60,8 @@ pub type CModuleCB = fn(response: CModuleResponse);
 /// C-ABI FFI boundaries.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CModuleRequest {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub request_id: Option<String>,
   pub module_request: String,
   pub data: CObject,
 }
@@ -81,6 +83,7 @@ pub trait IModuleRequest: Serialize + DeserializeOwned {
     json::to_value(self)
       .and_then(json::from_value)
       .unwrap_or_else(|| CModuleRequest {
+        request_id: None,
         module_request: String::new(),
         data: CObject::Null,
       })
@@ -93,12 +96,14 @@ pub type CModuleFnRequestSignature = fn(req: CModuleRequest) -> CModuleResponse;
 
 #[derive(Clone, Debug)]
 pub struct CModuleResponse {
+  request_id: Option<String>,
   module_request: String,
   error: Option<String>,
   value: Option<CObject>,
 } impl CModuleResponse {
   pub fn ok(module_request: impl Into<String>, value: Option<CObject>) -> Self {
     Self {
+      request_id: None,
       module_request: module_request.into(),
       error: None,
       value,
@@ -107,10 +112,19 @@ pub struct CModuleResponse {
 
   pub fn err(module_request: impl Into<String>, error: impl Into<String>) -> Self {
     Self {
+      request_id: None,
       module_request: module_request.into(),
       error: Some(error.into()),
       value: None,
     }
+  }
+
+  pub(crate) fn set_request_id(&mut self, request_id: Option<String>) {
+    self.request_id = request_id;
+  }
+
+  pub fn request_id(&self) -> Option<&str> {
+    self.request_id.as_deref()
   }
 
   pub fn error(&self) -> Option<&str> {
@@ -135,6 +149,7 @@ pub struct CModuleResponse {
 
   pub fn stringify(&self) -> String {
     let obj = json::create!({
+      "request_id": self.request_id,
       "module_request": self.module_request,
       "is_error": self.error.is_some(),
       "error": self.error,
