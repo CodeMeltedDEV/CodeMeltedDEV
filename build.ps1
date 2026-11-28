@@ -27,7 +27,7 @@ IN THE SOFTWARE.
 history = @"
 - [2026-SEP-30]: Added make_cli and make_rust options to the script.
 - [2026-SEP-19]: Initial release of the build script to support the
-  new codemelted.js project.
+  new codemelted_js project.
 "@
 todos = @"
 1. Add a setup function to download and install all necessary items for the
@@ -69,7 +69,7 @@ function main {
   }
 
   function make_js {
-    message "Now building codemelted.js module."
+    message "Now building codemelted_js module."
 
     # Build the documentation
     Remove-Item -Path $PSScriptRoot/dev -Force -Recurse `
@@ -84,34 +84,50 @@ function main {
       -ErrorAction Stop
     Copy-Item $PSScriptRoot/assets $PSScriptRoot/dev -Force -Recurse `
       -ErrorAction Stop
-    Copy-Item $PSScriptRoot/codemelted.js/ $PSScriptRoot/dev/ -Force -Recurse `
+    Copy-Item $PSScriptRoot/codemelted_js/ $PSScriptRoot/dev/ -Force -Recurse `
       -ErrorAction Stop
-    message "codemelted.js module build completed."
+    message "codemelted_js module build completed."
   }
 
-  function make_rust {
-    message "Now building the codemelted_lib static library."
-    Set-Location $PSScriptRoot/codemelted.rs
-    # TODO: Will need to add additional targets when the time comes
-    cargo clean
-    cargo doc --no-deps
-    if ($LASTEXITCODE -ne 0) {
-      throw "make_rust - 'cargo doc --no-deps' failed."
+function make_rust {
+    message "Now building the codemelted_rs crate and dynamic library."
+    Push-Location $PSScriptRoot/codemelted_rs
+    try {
+      # Build documentation (includes tauri module via #[cfg(any(feature = "tauri", doc))])
+      cargo doc --no-deps
+      if ($LASTEXITCODE -ne 0) {
+        throw "make_rust - 'cargo doc --no-deps' failed."
+      }
+
+      # Run unit & doc tests across both default and tauri feature sets
+      cargo test --all-features
+      if ($LASTEXITCODE -ne 0) {
+        throw "make_rust - 'cargo test --all-features' failed."
+      }
+
+      # Build release rlib + cdylib
+      cargo build --release
+      if ($LASTEXITCODE -ne 0) {
+        throw "make_rust - 'cargo build --release' failed."
+      }
+
+      # Stage documentation
+      New-Item -Path "$PSScriptRoot/dev" -ItemType Directory -Force | Out-Null
+      Remove-Item -Path "$PSScriptRoot/dev/codemelted_rs" -Force -Recurse `
+        -ErrorAction SilentlyContinue
+      Copy-Item -Path "target/doc" -Destination "$PSScriptRoot/dev/codemelted_rs" `
+        -Force -Recurse -ErrorAction Stop
+
+      # Stage native dynamic library (cdylib) for PowerShell / FFI consumers
+      $libDir = "$PSScriptRoot/dev/lib"
+      New-Item -Path $libDir -ItemType Directory -Force | Out-Null
+      Get-ChildItem -Path "target/release" -File |
+        Where-Object { $_.Name -match '^(lib)?codemelted\.(dylib|so|dll)$' } |
+        Copy-Item -Destination $libDir -Force -ErrorAction Stop
+    } finally {
+      Pop-Location
     }
-    cargo test
-    if ($LASTEXITCODE -ne 0) {
-      throw "make_rust - 'cargo test' failed."
-    }
-    cargo build --release
-    if ($LASTEXITCODE -ne 0) {
-      throw "make_rust - 'cargo build --release' failed"
-    }
-    # TODO: Will need to copy all those additional target compiles
-    #       to the lib folder.
-    Copy-Item target/doc $PSScriptRoot/dev/codemelted.rs -Force -Recurse `
-      -ErrorAction Stop
-    Set-Location $PSScriptRoot
-    message "codemelted_lib static library build completed."
+    message "codemelted_rs build completed."
   }
 
   # ---------------------------------------------------------------------------

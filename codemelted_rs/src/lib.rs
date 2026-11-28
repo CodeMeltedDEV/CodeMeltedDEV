@@ -6,18 +6,18 @@
 //! JSON-driven request/response architecture. Rather than rewriting core
 //! business logic and background concurrency for every desktop shell,
 //! automation script, or application framework, you implement the capability
-//! once in Rust and expose it cleanly through two entry points:
+//! once in Rust and expose it cleanly through three entry points:
 //!
 //! - **Native Rust API ([`init`], [`request`], [`shutdown`]):** Direct,
-//!   zero-overhead integration for Rust applications and desktop backends such
-//!   as **Tauri**, keeping UI threads responsive while bounded background
-//!   workers handle execution.
-//! - **Universal C-ABI FFI ([`codemelted_init`], [`codemelted_request`],
-//!   [`codemelted_shutdown`]):** Compiles as a portable dynamic library
+//!   zero-overhead integration for Rust applications, keeping caller threads
+//!   responsive while bounded background workers handle execution.
+//! - **Universal C-ABI FFI ([`ffi`]):** Compiles as a portable dynamic library
 //!   (`.dll`, `.so`, `.dylib`) with a minimal C-compatible surface, allowing you
 //!   to plug the exact same functionality directly into **PowerShell**, C#,
-//!   Python, or any other higher-level language capable of loading native
-//!   libraries and passing JSON strings.
+//!   Python, or any language capable of loading native libraries.
+//! - **Tauri v2 IPC (`tauri`):** Optional feature-gated `#[tauri::command]`
+//!   wrappers bridging desktop and mobile WebViews to the background worker
+//!   pool via Tauri events.
 //!
 //! # GETTING STARTED
 //!
@@ -33,35 +33,34 @@
 //! across three distinct stages: **Initialization**, **Request Scheduling &
 //! Execution**, and **Graceful Shutdown**. During initialization, the host
 //! application registers a single global response callback ([`CModuleCB`] in
-//! Rust or [`CModuleFfiCB`] across the FFI boundary) and spins up a bounded
-//! background worker pool. Subsequent calls to [`request`] /
-//! [`codemelted_request`] validate the incoming [`CModuleId`] and JSON payload
-//! upfront—immediately returning a [`CModuleErrorCode`] on invalid inputs or
-//! backpressure—while dispatching valid jobs onto the worker queue without
-//! blocking the caller. Worker threads execute domain handlers
-//! inside a panic-safe boundary, routing every completed or recovered result
-//! back to the host via the registered callback until [`shutdown`] /
-//! [`codemelted_shutdown`] drains all in-flight tasks and releases
-//! resources.
+//! Rust, [`ffi::CModuleFfiCB`] across the FFI boundary, or Tauri's event
+//! emitter) and spins up a bounded background worker pool. Subsequent calls to
+//! [`request`] / [`ffi::codemelted_request`] / `tauri::codemelted_request`
+//! validate the self-describing [`CModuleRequest`] envelope upfront—immediately
+//! returning a [`CModuleErrorCode`] on invalid inputs or backpressure—while
+//! dispatching valid jobs onto the worker queue without blocking the caller.
+//! Worker threads execute domain handlers inside a panic-safe boundary,
+//! routing every completed or recovered result back to the host until
+//! [`shutdown`] drains all in-flight tasks and releases resources.
 //!
 //! ```mermaid
 //! sequenceDiagram
 //!   autonumber
-//!   actor Host as Host App (Rust / FFI)
-//!   participant Lib as lib.rs (API / FFI)
+//!   actor Host as Host App (Rust / FFI / Tauri)
+//!   participant Lib as lib.rs (API / FFI / Tauri)
 //!   participant Async as async_io.rs (Pool)
 //!   participant Mod as Domain Module
 //!
 //!   %% 1. INITIALIZATION
 //!   rect rgba(46, 125, 50, 0.12)
 //!     Note over Host,Async: 1. Initialization
-//!     Host->>Lib: codemelted_init(cb) / init(cb)
+//!     Host->>Lib: init(cb) / ffi::codemelted_init(cb) / tauri::codemelted_init()
 //!     alt FFI callback is null
 //!       Lib-->>Host: ModuleRequestNull
 //!     else Already initialized
 //!       Lib-->>Host: ModuleAlreadyInitialized
 //!     else Valid initialization
-//!       Lib->>Async: init(cb / ffi_bridge_cb)
+//!       Lib->>Async: init(cb / ffi_bridge_cb / tauri_bridge_cb)
 //!       Async-->>Async: Spawn worker thread pool & bounded sync_channel
 //!       Async-->>Lib: Success
 //!       Lib-->>Host: Success
@@ -71,28 +70,28 @@
 //!   %% 2. REQUEST & ASYNC RESPONSE
 //!   rect rgba(21, 101, 192, 0.12)
 //!     Note over Host,Mod: 2. Request & Asynchronous Response
-//!!     Host->>Lib: codemelted_request(id, data) / request(id, data)
-//!     alt Invalid ID / null / malformed JSON
-//!       Lib-->>Host: RequestIdInvalid / ModuleRequestNull / Malformed / ParseError
-//!     else No matching handler in MODULES
+//!     Host->>Lib: request(req) / ffi::codemelted_request(data) / tauri::codemelted_request(req)
+//!     alt Null / malformed JSON / parse error
+//!       Lib-->>Host: ModuleRequestNull / Malformed / ParseError
+//!     else Empty or unsupported module_request in MODULES
 //!       Lib-->>Host: RequestIdInvalid
 //!     else Valid request
-//!       Lib->>Async: request(handler, id, data)
+//!       Lib->>Async: request(handler, req)
 //!       alt Pool uninitialized or channel full
 //!         Async-->>Lib: ModuleNotInitialized / ModuleBusy
 //!         Lib-->>Host: ModuleNotInitialized / ModuleBusy
 //!       else Job queued
 //!         Async-->>Lib: Success
 //!         Lib-->>Host: Success (scheduled)
-//!         Async->>Mod: handler(id, data) inside catch_unwind
+//!         Async->>Mod: handler(req) inside catch_unwind
 //!         alt Handler succeeds
-//!           Mod-->>Async: CModuleResponse::ok(...)
+//!           Mod-->>Async: CModuleResponse::ok(module_request, ...)
 //!         else Handler panics
 //!           Mod--xAsync: Panic caught
-//!           Async-->>Async: Build CModuleResponse::err(id, msg)
+//!           Async-->>Async: Build CModuleResponse::err(module_request, msg)
 //!         end
-//!         Async->>Lib: cb(response) / ffi_bridge_cb(response)
-//!         Lib-->>Host: Deliver response (CModuleResponse / *const c_char)
+//!         Async->>Lib: cb(response) / bridge_cb(response)
+//!         Lib-->>Host: Deliver response (CModuleResponse / *const c_char / Event)
 //!       end
 //!     end
 //!   end
@@ -100,31 +99,31 @@
 //!   %% 3. SHUTDOWN
 //!   rect rgba(198, 40, 40, 0.12)
 //!     Note over Host,Async: 3. Shutdown & Cleanup
-//!     Host->>Lib: codemelted_shutdown() / shutdown()
+//!     Host->>Lib: shutdown() / ffi::codemelted_shutdown() / tauri::codemelted_shutdown()
 //!     Lib->>Async: shutdown()
 //!     Async-->>Async: Drop sender, drain queue & join workers
 //!     Async-->>Lib: Success
-//!     Lib-->>Lib: Clear FFI_CB slot (if FFI)
+//!     Lib-->>Lib: Clear FFI / Tauri bridge slot
 //!     Lib-->>Host: Success
 //!   end
 //! ```
 //!
-//! ## Module IDs to Requests
+//! ## Domain Modules & Requests
 //!
 //! <center>
 //!
-//! | ID  | Request             | Description                                  |
-//! |:---:|---------------------|----------------------------------------------|
-//! |1XXX | [`CConsoleRequest`] | User interaction via STDIN / STDOUT / STDERR |
-//! |2XXX | XXX                 | XXXX                                         |
+//! | Domain  | Request Type        | Description                                  |
+//! |---------|---------------------|----------------------------------------------|
+//! | Console | [`CConsoleRequest`] | User interaction via STDIN / STDOUT / STDERR |
 //!
 //! </center>
 //!
 //! <div class="warning">
 //!
-//! 1. [`CModuleId`] defines the requested service ID for a request.
-//! 2. [`CModuleRequest`] is a JSON based object that holds additional info.
-//! 3. The module IDs to specific request objects are defined below.
+//! 1. [`CModuleRequest`] is a self-describing JSON envelope carrying
+//!    `"module_request"` and `"data"`.
+//! 2. Click a domain request link above to inspect its supported
+//!    `module_request` variants and payload schemas.
 //!
 //! </div>
 //!
@@ -171,19 +170,6 @@ mod console;
 mod json;
 mod types;
 
-// Use Statements for Consumed Crates
-use std::{
-  ffi::{
-    CStr,
-    CString,
-    c_char
-  },
-  sync::{
-    Mutex,
-    OnceLock
-  }
-};
-
 use crate::types::{
   CModuleFnRequestSignature,
   CModuleFnSupportedSignature
@@ -193,41 +179,16 @@ use crate::types::{
 // [DATA IMPLEMENTATION] ======================================================
 // ============================================================================
 
-// [FFI API DATA] -------------------------------------------------------------
-
-/// Provides the ability to export the C-ABI / dynamic library API utilizing
-/// functions with and without a return type.
-macro_rules! ffi {
-  ($(
-    $(#[$meta:meta])*
-    pub extern "C" fn $name:ident ( $($arg:tt)* ) $(-> $ret:ty)? $body:block
-  )*) => {
-    $(
-      $(#[$meta])*
-      #[unsafe(no_mangle)]
-      pub extern "C" fn $name ( $($arg)* ) $(-> $ret)? $body
-    )*
-  };
-}
-
-/// Defines the FFI compliant callback to be passed via the
-/// [`codemelted_init`] function.
-pub type CModuleFfiCB = extern "C" fn(response: *const c_char);
-
-/// Defines a tuple construct pairing a module's supported-ID predicate
+/// Defines a tuple construct pairing a module's supported-request predicate
 /// and request handler for entries in the [`MODULES`] array.
 type CModuleEntry = (CModuleFnSupportedSignature, CModuleFnRequestSignature);
 
 /// Utilized by the [`request`] function to find the domain use case module
-/// that supports a specified [`CModuleId`].
+/// that supports a specified `module_request` identifier.
 const MODULES: &[CModuleEntry] = &[
-  // Register module handlers here, e.g.:
+  // Register module handlers here:
   (console::supports, console::request)
 ];
-
-/// Mutex lock to safely execute the FFI callback if this is being used
-/// via a dynamic library.
-static FFI_CB: OnceLock<Mutex<Option<CModuleFfiCB>>> = OnceLock::new();
 
 // [PUBLIC API DATA] ----------------------------------------------------------
 
@@ -236,38 +197,10 @@ pub use json::CObject;
 pub use types::{
   CModuleCB,
   CModuleErrorCode,
-  CModuleId,
   CModuleRequest,
   CModuleResponse,
   IModuleRequest,
 };
-
-// ============================================================================
-// [HELPER FUNCTIONS] =========================================================
-// ============================================================================
-
-/// Holds the lock to access the [`ffi_bridge_cb`] FFI callback function to
-/// report responses back from a module request.
-fn ffi_cb_slot() -> &'static Mutex<Option<CModuleFfiCB>> {
-  FFI_CB.get_or_init(|| Mutex::new(None))
-}
-
-/// This is the wrapper callback for the specified [`CModuleFfiCB`] so if an
-/// FFI specifies a C-style callback, it can be invoked via the regular Rust
-/// implementation.
-fn ffi_bridge_cb(response: CModuleResponse) {
-  // Get lock on the FFI callback
-  let Some(cb) = *ffi_cb_slot().lock().unwrap_or_else(
-      |e| e.into_inner()) else {
-    return;
-  };
-
-  // Now go build the string and invoke the callback.
-  let sanitized = response.stringify().replace('\0', "");
-  if let Ok(c_str) = CString::new(sanitized) {
-    cb(c_str.as_ptr());
-  }
-}
 
 // ============================================================================
 // [CRATE PUBLIC API] =========================================================
@@ -292,9 +225,9 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
   async_io::init(cb)
 }
 
-/// Carries out requests by taking a [`CModuleId`] of the request to carry out
-/// and the [`CModuleRequest`] JSON data associated for that request. The
-/// response is handed back via the [`CModuleCB`] specified on initialization.
+/// Carries out requests by inspecting the self-describing [`CModuleRequest`]
+/// envelope and routing it to the supporting domain module. The response is
+/// handed back via the [`CModuleCB`] specified on initialization.
 ///
 /// <div class="warning">
 ///
@@ -309,20 +242,24 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
 ///   self,
 ///   CConsoleRequest,
 ///   CModuleErrorCode,
-///   CModuleId,
 ///   IModuleRequest
 /// };
 ///
-/// let req = CConsoleRequest::new("Successfully carried out request!", None);
-/// let code = codemelted::request(CModuleId::ConsoleAlert, req.to_request());
+/// let req = CConsoleRequest::ConsoleAlert {
+///   message: "Successfully carried out request!".into(),
+/// };
+/// let code = codemelted::request(req.to_request());
 /// assert_eq!(code, CModuleErrorCode::Success);
 /// ```
-pub fn request(id: CModuleId, data: CModuleRequest) -> CModuleErrorCode {
+pub fn request(req: CModuleRequest) -> CModuleErrorCode {
+  if req.module_request.trim().is_empty() {
+    return CModuleErrorCode::RequestIdInvalid;
+  }
   let Some((_, handler)) = MODULES.iter()
-      .find(|(supports, _)| supports(id)) else {
+      .find(|(supports, _)| supports(req.module_request.as_str())) else {
     return CModuleErrorCode::RequestIdInvalid;
   };
-  async_io::request(*handler, id, data)
+  async_io::request(*handler, req)
 }
 
 /// Shuts down the crate by draining outstanding requests, shutting down the
@@ -338,12 +275,57 @@ pub fn shutdown() -> CModuleErrorCode {
 }
 
 // ============================================================================
-// [LIB PUBLIC API] ===========================================================
+// [FFI PUBLIC API] ===========================================================
 // ============================================================================
 
-ffi! {
+/// C-ABI Foreign Function Interface boundary for PowerShell Core, C#, Python,
+/// and native C dynamic library consumers.
+pub mod ffi {
+  use std::{
+    ffi::{
+      CStr,
+      CString,
+      c_char
+    },
+    sync::{
+      Mutex,
+      OnceLock
+    }
+  };
+
+  use crate::{
+    CModuleErrorCode,
+    CModuleRequest,
+    CModuleResponse,
+    json
+  };
+
+  /// Defines the FFI compliant callback to be passed via the
+  /// [`codemelted_init`] function.
+  pub type CModuleFfiCB = extern "C" fn(response: *const c_char);
+
+  /// Mutex lock to safely execute the FFI callback if this is being used
+  /// via a dynamic library.
+  static FFI_CB: OnceLock<Mutex<Option<CModuleFfiCB>>> = OnceLock::new();
+
+  fn ffi_cb_slot() -> &'static Mutex<Option<CModuleFfiCB>> {
+    FFI_CB.get_or_init(|| Mutex::new(None))
+  }
+
+  fn ffi_bridge_cb(response: CModuleResponse) {
+    let Some(cb) = *ffi_cb_slot().lock().unwrap_or_else(
+        |e| e.into_inner()) else {
+      return;
+    };
+
+    let sanitized = response.stringify().replace('\0', "");
+    if let Ok(c_str) = CString::new(sanitized) {
+      cb(c_str.as_ptr());
+    }
+  }
+
   /// Registers a C-ABI compliant [`CModuleFfiCB`] callback pointer and
-  /// initializes the runtime via [`init`].
+  /// initializes the runtime via [`crate::init`].
   ///
   /// Returns a [`CModuleErrorCode`] cast as a `u32`.
   ///
@@ -355,15 +337,8 @@ ffi! {
   ///   [`codemelted_shutdown`] completes.
   /// - The `*const c_char` passed to `cb` is only valid for the duration of
   ///   the callback invocation; copy the string before returning.
-  ///
-  /// # See Also
-  ///
-  /// - [`codemelted_request`] — Submits JSON-encoded requests once
-  /// initialized.
-  /// - [`codemelted_shutdown`] — Drains workers and clears the callback
-  /// pointer.
+  #[unsafe(no_mangle)]
   pub extern "C" fn codemelted_init(cb: Option<CModuleFfiCB>) -> u32 {
-    // Validity check the passed pointer to ensure we can assign it.
     let Some(cb) = cb else {
       return CModuleErrorCode::ModuleRequestNull as u32;
     };
@@ -374,69 +349,172 @@ ffi! {
       return CModuleErrorCode::ModuleAlreadyInitialized as u32;
     }
 
-    // It is good, go assign the pointer.
     *guard = Some(cb);
     drop(guard);
 
-    // Now go initialize our crate for usage.
     let status = crate::init(ffi_bridge_cb);
-    if status != CModuleErrorCode::Success {
-      if let Ok(mut guard) = ffi_cb_slot().lock() {
-        *guard = None;
-      }
+    if status != CModuleErrorCode::Success
+      && let Ok(mut guard) = ffi_cb_slot().lock()
+    {
+      *guard = None;
     }
     status as u32
   }
 
-  /// Submits a request across the FFI boundary by validating the numeric
-  /// [`CModuleId`] and parsing the null-terminated UTF-8 JSON `data` string
-  /// before delegating to [`request`].
+  /// Submits a request across the FFI boundary by parsing the null-terminated
+  /// UTF-8 JSON `data` string into a self-describing [`CModuleRequest`]
+  /// envelope before delegating to [`crate::request`].
   ///
   /// Returns a [`CModuleErrorCode`] cast as a `u32`.
   ///
   /// # Safety / Lifetime Notes
   ///
   /// - `data` must be a valid, non-null pointer to a null-terminated UTF-8
-  ///   JSON string.
-  ///
-  /// # See Also
-  ///
-  /// - [`codemelted_init`] — Must be called before submitting requests.
-  /// - [`CModuleId`] — Valid numeric service identifiers.
-  pub extern "C" fn codemelted_request(id: u32, data: *const c_char) -> u32 {
-    // Validate the pointer and request ID to ensure we can
-    // do something with it.
-    let Some(request_id) = CModuleId::from_id(id) else {
-      return CModuleErrorCode::RequestIdInvalid as u32;
-    };
+  ///   JSON string containing `"module_request"` and `"data"`.
+  #[unsafe(no_mangle)]
+  pub extern "C" fn codemelted_request(data: *const c_char) -> u32 {
     if data.is_null() {
       return CModuleErrorCode::ModuleRequestNull as u32;
     }
     let Ok(raw_str) = (unsafe { CStr::from_ptr(data) }).to_str() else {
       return CModuleErrorCode::ModuleRequestMalformed as u32;
     };
-    let Some(request_obj) = json::parse(raw_str) else {
+    let Some(req) = json::parse_as::<CModuleRequest>(raw_str) else {
       return CModuleErrorCode::ModuleRequestParseError as u32;
     };
 
-    crate::request(request_id, request_obj) as u32
+    crate::request(req) as u32
   }
 
-  /// Shuts down the runtime by draining all pending requests via [`shutdown`]
-  /// and clearing the registered [`CModuleFfiCB`] callback pointer.
+  /// Shuts down the runtime by draining all pending requests via
+  /// [`crate::shutdown`] and clearing the registered [`CModuleFfiCB`]
+  /// callback pointer.
   ///
   /// Returns a [`CModuleErrorCode`] cast as a `u32`.
-  ///
-  /// # See Also
-  ///
-  /// - [`codemelted_init`] — Registers the FFI callback and initializes the
-  /// runtime.
+  #[unsafe(no_mangle)]
   pub extern "C" fn codemelted_shutdown() -> u32 {
     let status = crate::shutdown();
     if let Ok(mut guard) = ffi_cb_slot().lock() {
       *guard = None;
     }
     status as u32
+  }
+}
+
+// ============================================================================
+// [TAURI PUBLIC API] =========================================================
+// ============================================================================
+
+/// Tauri v2 IPC command boundary for desktop and mobile WebView applications.
+///
+/// <div class="warning">
+///
+/// **Feature Flag Required:** This module is only compiled when the `tauri`
+/// feature is enabled in `Cargo.toml` (`codemelted = { ..., features = ["tauri"] }`).
+///
+/// </div>
+///
+/// Completed worker responses are emitted to the WebView on the
+/// `"codemelted://response"` event channel as serialized JSON strings.
+#[cfg(any(feature = "tauri", doc))]
+pub mod tauri {
+  #[cfg(feature = "tauri")]
+  mod imp {
+    use std::sync::{
+      Mutex,
+      OnceLock
+    };
+
+    use ::tauri::{
+      AppHandle,
+      Emitter,
+      Runtime
+    };
+
+    use crate::{
+      CModuleErrorCode,
+      CModuleRequest,
+      CModuleResponse
+    };
+
+    type TauriEmitFn = Box<dyn Fn(String) + Send + Sync>;
+
+    static TAURI_EMITTER: OnceLock<Mutex<Option<TauriEmitFn>>> = OnceLock::new();
+
+    fn tauri_emitter_slot() -> &'static Mutex<Option<TauriEmitFn>> {
+      TAURI_EMITTER.get_or_init(|| Mutex::new(None))
+    }
+
+    fn tauri_bridge_cb(response: CModuleResponse) {
+      let Ok(guard) = tauri_emitter_slot().lock() else {
+        return;
+      };
+      if let Some(emit) = guard.as_ref() {
+        emit(response.stringify());
+      }
+    }
+
+    #[::tauri::command]
+    pub fn codemelted_init<R: Runtime>(app: AppHandle<R>) -> u32 {
+      let Ok(mut guard) = tauri_emitter_slot().lock() else {
+        return CModuleErrorCode::ModuleBusy as u32;
+      };
+      if guard.is_some() {
+        return CModuleErrorCode::ModuleAlreadyInitialized as u32;
+      }
+
+      *guard = Some(Box::new(move |payload: String| {
+        let _ = app.emit("codemelted://response", payload);
+      }));
+      drop(guard);
+
+      let status = crate::init(tauri_bridge_cb);
+      if status != CModuleErrorCode::Success
+        && let Ok(mut guard) = tauri_emitter_slot().lock()
+      {
+        *guard = None;
+      }
+      status as u32
+    }
+
+    #[::tauri::command]
+    pub fn codemelted_request(req: CModuleRequest) -> u32 {
+      crate::request(req) as u32
+    }
+
+    #[::tauri::command]
+    pub fn codemelted_shutdown() -> u32 {
+      let status = crate::shutdown();
+      if let Ok(mut guard) = tauri_emitter_slot().lock() {
+        *guard = None;
+      }
+      status as u32
+    }
+  }
+
+  #[cfg(feature = "tauri")]
+  pub use imp::*;
+
+  /// Initializes the CodeMelted worker pool from a Tauri `setup` hook or IPC
+  /// command and binds response delivery to the `"codemelted://response"`
+  /// WebView event.
+  #[cfg(all(doc, not(feature = "tauri")))]
+  pub fn codemelted_init<R>(_app: R) -> u32 {
+    unreachable!()
+  }
+
+  /// Submits a [`crate::CModuleRequest`] from the Tauri WebView into the
+  /// background worker pool, immediately returning a [`crate::CModuleErrorCode`]
+  /// as `u32`.
+  #[cfg(all(doc, not(feature = "tauri")))]
+  pub fn codemelted_request(_req: crate::CModuleRequest) -> u32 {
+    unreachable!()
+  }
+
+  /// Shuts down the CodeMelted worker pool and releases the Tauri emitter.
+  #[cfg(all(doc, not(feature = "tauri")))]
+  pub fn codemelted_shutdown() -> u32 {
+    unreachable!()
   }
 }
 

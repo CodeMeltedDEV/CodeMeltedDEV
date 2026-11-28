@@ -14,7 +14,7 @@
   "hideGenerator": true,
   "router": "structure-dir",
   "entryPoints": [
-    "./codemelted.js/index.js"
+    "./codemelted_js/index.js"
   ],
   "plugin": [
     "./assets/js/typedoc-og-plugin.js",

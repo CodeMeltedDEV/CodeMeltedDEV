@@ -26,9 +26,16 @@
 // [MODULE USE STATEMENTS] ====================================================
 // ============================================================================
 
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{
+  Deserialize,
+  Serialize,
+  de::DeserializeOwned
+};
 
-use crate::json::{self, CObject};
+use crate::json::{
+  self,
+  CObject
+};
 
 // ============================================================================
 // [DATA DEFINITION] ==========================================================
@@ -49,77 +56,69 @@ pub enum CModuleErrorCode {
 
 pub type CModuleCB = fn(response: CModuleResponse);
 
-pub type CModuleRequest = json::CObject;
+/// Universal self-describing request envelope routed across native Rust and
+/// C-ABI FFI boundaries.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CModuleRequest {
+  pub module_request: String,
+  pub data: CObject,
+}
 
-/// Internal contract implemented by all strongly-typed module request payloads.
+/// Internal contract implemented by all strongly-typed domain request enums.
 ///
-/// Types only need to derive `Serialize` and `Deserialize` and write an empty
-/// `impl IModuleRequest for MyRequest {}` block to inherit JSON conversion.
+/// Domain types tagged with `#[serde(tag = "module_request", content = "data")]`
+/// only need to derive `Serialize` and `Deserialize` and write an empty
+/// `impl IModuleRequest for MyRequest {}` block to inherit envelope conversion.
 pub trait IModuleRequest: Serialize + DeserializeOwned {
-  /// Deserializes a raw `CModuleRequest` into this concrete request struct.
-  fn from_request(obj: CModuleRequest) -> Option<Self> {
-    json::from_value(obj)
+  /// Deserializes a [`CModuleRequest`] envelope into this concrete domain type.
+  fn from_request(req: CModuleRequest) -> Option<Self> {
+    let value = json::to_value(&req)?;
+    json::from_value(value)
   }
 
-  /// Serializes this request struct back into a raw `CModuleRequest`.
+  /// Serializes this domain request into a [`CModuleRequest`] envelope.
   fn to_request(&self) -> CModuleRequest {
-    json::to_value(self).unwrap_or_default()
+    json::to_value(self)
+      .and_then(json::from_value)
+      .unwrap_or_else(|| CModuleRequest {
+        module_request: String::new(),
+        data: CObject::Null,
+      })
   }
 }
 
-pub type CModuleFnSupportedSignature = fn(id: CModuleId) -> bool;
+pub type CModuleFnSupportedSignature = fn(module_request: &str) -> bool;
 
-pub type CModuleFnRequestSignature = fn(
-  id: CModuleId,
-  data: CModuleRequest
-) -> CModuleResponse;
-
-
-#[repr(u32)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CModuleId {
-  ConsoleAlert = 1000,
-  ConsoleConfirm = 1001,
-  ConsoleChoose = 1002,
-  ConsolePassword = 1003,
-  ConsolePrompt = 1004,
-  ConsoleWriteLn = 1005,
-} impl CModuleId {
-  const ALL: [Self; 6] = [
-    Self::ConsoleAlert,
-    Self::ConsoleConfirm,
-    Self::ConsoleChoose,
-    Self::ConsolePassword,
-    Self::ConsolePrompt,
-    Self::ConsoleWriteLn,
-  ];
-
-  pub fn from_id(val: u32) -> Option<Self> {
-    Self::ALL.into_iter().find(|&variant| variant as u32 == val)
-  }
-}
+pub type CModuleFnRequestSignature = fn(req: CModuleRequest) -> CModuleResponse;
 
 #[derive(Clone, Debug)]
 pub struct CModuleResponse {
-  id: CModuleId,
+  module_request: String,
   error: Option<String>,
   value: Option<CObject>,
-}
-impl CModuleResponse {
-  pub fn ok(id: CModuleId, value: Option<CObject>) -> Self {
-    Self { id, error: None, value }
+} impl CModuleResponse {
+  pub fn ok(module_request: impl Into<String>, value: Option<CObject>) -> Self {
+    Self {
+      module_request: module_request.into(),
+      error: None,
+      value,
+    }
   }
 
-  pub fn err(id: CModuleId, error: impl Into<String>) -> Self {
-    Self { id, error: Some(error.into()), value: None }
+  pub fn err(module_request: impl Into<String>, error: impl Into<String>) -> Self {
+    Self {
+      module_request: module_request.into(),
+      error: Some(error.into()),
+      value: None,
+    }
   }
 
   pub fn error(&self) -> Option<&str> {
     self.error.as_deref()
   }
 
-  pub fn id(&self) -> CModuleId {
-    self.id
+  pub fn module_request(&self) -> &str {
+    self.module_request.as_str()
   }
 
   pub fn is_error(&self) -> bool {
@@ -136,7 +135,7 @@ impl CModuleResponse {
 
   pub fn stringify(&self) -> String {
     let obj = json::create!({
-      "id": self.id as u32,
+      "module_request": self.module_request,
       "is_error": self.error.is_some(),
       "error": self.error,
       "is_ok": self.value.is_some(),

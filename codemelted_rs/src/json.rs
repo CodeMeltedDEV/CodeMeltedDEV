@@ -41,10 +41,11 @@ macro_rules! create {
 pub(crate) use create;
 
 pub fn parse(data: &str) -> Option<CObject> {
-  match serde_json::from_str(data) {
-    Ok(v) => Some(v),
-    Err(_) => None,
-  }
+  serde_json::from_str(data).ok()
+}
+
+pub fn parse_as<T: DeserializeOwned>(data: &str) -> Option<T> {
+  serde_json::from_str(data).ok()
 }
 
 pub fn stringify(obj: &CObject) -> String {

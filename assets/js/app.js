@@ -7,7 +7,7 @@ import {
   storage_set,
   ui_document,
   ui_open
-} from "/codemelted.js/index.js";
+} from "/codemelted_js/index.js";
 
 // ============================================================================
 // [INDIVIDUAL PAE CONTROLS] ==================================================
@@ -325,7 +325,7 @@ class CProjectToolbar extends CHtmlComponent {
             <cm-data-spacer></cm-data-spacer>
             <cm-button style="--height: 50px;" id="btn_modeler" tooltip="Document / UML Modeler" style="margin-right: auto;" icon="/assets/images/icon-uml.png"></cm-button>
             <cm-button id="btn_photography" tooltip="Photography" style="margin-right: auto;" icon="📸"></cm-button>
-            <cm-button style="--height: 50px;" id="btn_rust" tooltip="codemelted.rs Crate SDK" style="margin-right: auto;" icon="/assets/images/icon-rust.png"></cm-button>
+            <cm-button style="--height: 50px;" id="btn_rust" tooltip="codemelted_rs Crate SDK" style="margin-right: auto;" icon="/assets/images/icon-rust.png"></cm-button>
           </cm-app-toolbar>
 
           <cm-app-sheet
@@ -349,10 +349,10 @@ class CProjectToolbar extends CHtmlComponent {
           <cm-app-sheet
             id="app_sheet_rust"
             icon="/assets/images/icon-rust.png"
-            title="codemelted.rs Library"
+            title="codemelted_rs Library"
           >
             <cm-embedded-frame
-              frame_src="/codemelted.rs/codemelted/index.html"
+              frame_src="/codemelted_rs/codemelted/index.html"
             ></cm-embedded-frame>
           </cm-app-sheet>
         `;

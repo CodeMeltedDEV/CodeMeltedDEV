@@ -28,10 +28,10 @@
 
 use std::panic::AssertUnwindSafe;
 use std::sync::{
-    mpsc,
-    Arc,
-    Mutex,
-    OnceLock
+  mpsc,
+  Arc,
+  Mutex,
+  OnceLock
 };
 use std::{
   panic,
@@ -42,7 +42,6 @@ use crate::types::{
   CModuleCB,
   CModuleErrorCode,
   CModuleFnRequestSignature,
-  CModuleId,
   CModuleRequest,
   CModuleResponse
 };
@@ -53,8 +52,7 @@ use crate::types::{
 
 struct CWorkerJob {
   handler: CModuleFnRequestSignature,
-  id: CModuleId,
-  data: CModuleRequest,
+  req: CModuleRequest,
 }
 
 struct CAsyncState {
@@ -106,9 +104,9 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
 
       match job {
         Ok(job) => {
-          let id = job.id;
+          let module_request = job.req.module_request.clone();
           let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            (job.handler)(id, job.data)
+            (job.handler)(job.req)
           }));
 
           let response = match result {
@@ -122,7 +120,7 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
                 "Unknown panic payload"
               };
 
-              CModuleResponse::err(id, msg.to_string())
+              CModuleResponse::err(module_request, msg.to_string())
             }
           };
 
@@ -144,9 +142,8 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
 
 /// Submits a module request to the bounded worker queue without blocking the caller.
 pub fn request(
-    handler: CModuleFnRequestSignature,
-    id: CModuleId,
-    data: CModuleRequest,
+  handler: CModuleFnRequestSignature,
+  req: CModuleRequest,
 ) -> CModuleErrorCode {
   let Ok(guard) = state_slot().lock() else {
     return CModuleErrorCode::ModuleBusy;
@@ -160,7 +157,7 @@ pub fn request(
     return CModuleErrorCode::ModuleNotInitialized;
   };
 
-  match sender.try_send(CWorkerJob { handler, id, data }) {
+  match sender.try_send(CWorkerJob { handler, req }) {
     Ok(()) => CModuleErrorCode::Success,
     Err(mpsc::TrySendError::Full(_)) => CModuleErrorCode::ModuleBusy,
     Err(mpsc::TrySendError::Disconnected(_)) => CModuleErrorCode::ModuleNotInitialized,
