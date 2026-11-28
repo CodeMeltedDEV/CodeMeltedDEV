@@ -5,7 +5,7 @@
  *
  * # FEATURES
  *
- * The `codemelted.js` is an ES6 developed module focusing on client-side
+ * The `codemelted_js` is an ES6 developed module focusing on client-side
  * front end domain use cases. This is accomplished by leveraging the Web APIs
  * available within a Browser / Web Worker runtimes. The Web APIs provide
  * everything a client-side app requires to build Single Page App (SPA),
@@ -19,13 +19,13 @@
  *
  * ## Clone / Fork
  *
- * When you clone / fork the *codemelted.js Project* repo, you will need to
+ * When you clone / fork the *codemelted_js Project* repo, you will need to
  * install tools to properly build the project. The following represents how to
  * set up those tools.
  *
  * 1. Install [PowerShell Core](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell)
  * for your given operating system.
- * 2. Navigate to *codemelted.js Project* repo location.
+ * 2. Navigate to *codemelted_js Project* repo location.
  * 3. Open a terminal and execute `./build.ps1 --setup`. Follow the
  * instructions to install all the necessary repo tooling.
  * 4. Once completed, execute `./build.ps1 --help` to gain an understanding
@@ -33,7 +33,7 @@
  *
  * ## Content Delivery Network (CDN)
  *
- * The `codemelted.js` module is hosted on GitHub and delivered via the
+ * The `codemelted_js` module is hosted on GitHub and delivered via the
  * `jsdelivr` CDN. The following represents the URLs for accessing the module.
  * These can be utilized with `import` statements within JavaScript
  * or as part of the `<script type="module"></script>` tags of a website.
@@ -41,17 +41,17 @@
  * - **Latest Version (Risky):**
  *
  * ```txt
- * https://cdn.jsdelivr.net/gh/codemelteddev/codemelted.js/codemelted.js
+ * https://cdn.jsdelivr.net/gh/codemelteddev/codemelted_js/codemelted_js
  * ```
  *
  * - **Version Controlled (Safest):**
  *
  * ```txt
- * https://cdn.jsdelivr.net/gh/codemelteddev/codemelted.js@XX.Y.Z/codemelted.js
+ * https://cdn.jsdelivr.net/gh/codemelteddev/codemelted_js@XX.Y.Z/codemelted_js
  * ```
  *
  * **NOTES:**
- * 1. The `@XX.Y.Z` corresponds to the releases of the *codemelted.js Project*
+ * 1. The `@XX.Y.Z` corresponds to the releases of the *codemelted_js Project*
  * as identified on GitHub.
  * 2. `XX` corresponds to the year of the release. A change in this value resets
  * `Y` and `Z` to `0` respectively.
@@ -66,13 +66,13 @@
  *
  * ```js
  * // Import whole module statically via URL or local path
- * import * as codemelted from "path/to/codemelted.js";
+ * import * as codemelted from "path/to/codemelted_js";
  *
  * // Import elements to use statically via URL or local path
- * import { exported_element } from "path/to/codemelted.js";
+ * import { exported_element } from "path/to/codemelted_js";
  *
  * // Dynamically import all module elements to named variable
- * let codemelted = await import("path/to/codemelted.js");
+ * let codemelted = await import("path/to/codemelted_js");
  * ```
  *
  * **Via Script Tag in HTML File**
@@ -87,7 +87,7 @@
  * domain use case API of your choice. They will have the details of the API
  * call along with examples.
  *
- * @module codemelted.js
+ * @module codemelted_js
  * @author [Mark Shaffer](mailto:mark.shaffer@codemelted.com)
  * @see [Domain Use Cases](/Domain_Use_Cases/)
  * <h4>License</h4>
@@ -113,34 +113,18 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
  * IN THE SOFTWARE.
  */
-// ============================================================================
-// [MODULE IMPORTS] ===========================================================
-// ============================================================================
-
-// No Imports.
-
-// =============================================================================
-// [DATA IMPLEMENTATION] =======================================================
-// =============================================================================
-
-// No Data Implementations.
-
-// =============================================================================
-// [HELPER FUNCTIONS] ==========================================================
-// =============================================================================
-
-// No Helper Functions.
-
 // =============================================================================
 // [PUBLIC API] ================================================================
 // =============================================================================
 
 export * from "./async.js";
-export * from "./core.js";
 export * from "./database.js";
 export * from "./disk.js";
+export * from "./json.js";
 export * from "./logger.js";
 export * from "./math.js";
 export * from "./network.js";
+export * from "./runtime.js";
 export * from "./storage.js";
+export * from "./types.js";
 export * from "./ui.js";

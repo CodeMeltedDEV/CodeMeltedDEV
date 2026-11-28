@@ -30,11 +30,9 @@
 // [MODULE IMPORTS] ===========================================================
 // ============================================================================
 
-import {
-  CModuleError,
-  json_check_type,
-  json_has_key
-} from "./core.js";
+import { json_check_type, json_has_key } from "./json.js";
+import { CModuleError } from "./types.js";
+
 
 // =============================================================================
 // [DATA IMPLEMENTATION] =======================================================

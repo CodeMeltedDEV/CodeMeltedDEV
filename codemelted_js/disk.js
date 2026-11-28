@@ -30,14 +30,9 @@
 // [MODULE IMPORTS] ===========================================================
 // ============================================================================
 
-import {
-  AVAILABILITY_REQUEST,
-  CModuleError,
-  CResult,
-  json_check_type,
-  json_has_value,
-  runtime_available
-} from "./core.js";
+import { json_check_type, json_has_value } from "./json.js";
+import { AVAILABILITY_REQUEST, runtime_available } from "./runtime.js";
+import { CModuleError, CResult } from "./types.js";
 
 // =============================================================================
 // [DATA IMPLEMENTATION] =======================================================

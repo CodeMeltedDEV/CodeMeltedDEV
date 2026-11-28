@@ -30,16 +30,9 @@
 // [MODULE IMPORTS] ===========================================================
 // ============================================================================
 
-import {
-  AVAILABILITY_REQUEST,
-  PROTOCOL_EVENT,
-  PROTOCOL_TYPE,
-  CModuleError,
-  CProtocol,
-  CResult,
-  json_check_type,
-  runtime_available
-} from "./core.js";
+import { json_check_type } from "./json.js";
+import { AVAILABILITY_REQUEST, runtime_available } from "./runtime.js";
+import { CModuleError, CProtocol, CResult, PROTOCOL_EVENT, PROTOCOL_TYPE } from "./types.js";
 
 // =============================================================================
 // [DATA IMPLEMENTATION] =======================================================
@@ -238,7 +231,7 @@ export class CTimerProtocol extends CProtocol {
    * @param {object} params The named parameters.
    * @param {string} params.name The name to give to the protocol.
    * @param {number} params.interval How often to fire the timer.
-   * @param {import("./core.js").CProtocolEventHandler<CTimerEvent>} params.rx_handler Handler for
+   * @param {import("./types.js").CProtocolEventHandler<CTimerEvent>} params.rx_handler Handler for
    * the protocol.
    */
   constructor({name, interval, rx_handler}) {
@@ -403,7 +396,7 @@ export class CWorkerProtocol extends CProtocol {
    * protocol.
    * @param {CWorkerOptions} [params.options] Options for further
    * configuration of the worker. Defaults to a "module" type.
-   * @param {import("./core.js").CProtocolEventHandler<CWorkerEvent>} params.rx_handler The receive
+   * @param {import("./types.js").CProtocolEventHandler<CWorkerEvent>} params.rx_handler The receive
    * handler for data and state changes.
    * @param {string} params.url The URL associated with the worker thread.
    */
@@ -519,7 +512,7 @@ export function async_task({task, data, delay=0}) {
  * @param {string} params.name Identification for the protocol.
  * @param {number} params.interval The interval the timer protocol will
  * fire a {@link CTimerEvent}.
- * @param {import("./core.js").CProtocolEventHandler<CTimerEvent>} params.rx_handler The receive
+ * @param {import("./types.js").CProtocolEventHandler<CTimerEvent>} params.rx_handler The receive
  * handler for processing the event.
  * @returns {CTimerProtocol}
  * @example
@@ -555,7 +548,7 @@ export function async_timer({name, interval, rx_handler}) {
  * protocol.
  * @param {CWorkerOptions} [params.options] Options for further
  * configuration of the worker. Defaults to a "module" type.
- * @param {import("./core.js").CProtocolEventHandler<CWorkerEvent>} params.rx_handler The receive
+ * @param {import("./types.js").CProtocolEventHandler<CWorkerEvent>} params.rx_handler The receive
  * handler for data and state changes.
  * @param {string} params.url The URL associated with the worker thread.
  * @returns {CWorkerProtocol}

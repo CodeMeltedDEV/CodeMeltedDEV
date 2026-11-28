@@ -42,7 +42,7 @@ class CPageHeader extends CHtmlComponent {
       <h1>${title}</h1>
       <center id="center_header">
         <hr>
-        <img style="max-height: 300px; width: 100%;" src="https://codemelted.dev/assets/images/logo-codemelted-dev.png" />
+        <img style="max-height: 300px; width: 100%;" src="/assets/images/logo-codemelted-dev.png" />
         <div id="github-controls">
           <a aria-label="Follow @CodeMeltedDEV on GitHub" class="github-button" data-color-scheme="no-preference: dark; light: dark; dark: dark;" data-show-count="true" data-size="small" href="https://github.com/CodeMeltedDEV" title="Follow @CodeMeltedDEV on GitHub">CodeMeltedDEV</a>
           <a aria-label="Watch CodeMeltedDEV on GitHub" class="github-button" data-color-scheme="no-preference: dark; light: dark; dark: dark;" data-icon="octicon-eye" data-show-count="true" data-size="small" href="https://github.com/CodeMeltedDEV/CodeMeltedDEV/subscription" title="Watch CodeMeltedDEV on GitHub">Watch</a>
@@ -227,7 +227,7 @@ class CProjectToolbar extends CHtmlComponent {
           <cm-drawer
             id="drawer_external_services"
             position="left"
-            header_image="https://codemelted.dev/assets/images/logo-codemelted-dev-twitterx.png"
+            header_image="/assets/images/logo-codemelted-dev-twitterx.png"
             footer_text="© 2026 CodeMeltedDEV. All Rights Reserved."
           >
             <!-- Determine popup window or not -->
@@ -321,7 +321,7 @@ class CProjectToolbar extends CHtmlComponent {
           </cm-drawer>
 
           <cm-app-toolbar position="bottom">
-            <cm-button id="btn_drawer" tooltip="Access External Services" icon="https://codemelted.dev/assets/images/logo-codemelted-dev-twitterx.png"></cm-button>
+            <cm-button id="btn_drawer" tooltip="Access External Services" icon="/assets/images/logo-codemelted-dev-twitterx.png"></cm-button>
             <cm-data-spacer></cm-data-spacer>
             <cm-button style="--height: 50px;" id="btn_modeler" tooltip="Document / UML Modeler" style="margin-right: auto;" icon="/assets/images/icon-uml.png"></cm-button>
             <cm-button id="btn_photography" tooltip="Photography" style="margin-right: auto;" icon="📸"></cm-button>
@@ -566,8 +566,8 @@ class CSwEngButtons extends CHtmlComponent {
             }
           </style>
           <div class="button-container">
-            <cm-button id="btn_acm" class="left-btn" icon="https://codemelted.dev/assets/images/logo-acm.png"></cm-button>
-            <cm-button id="btn_ieee" class="right-btn" icon="https://codemelted.dev/assets/images/logo-ieee.png"></cm-button>
+            <cm-button id="btn_acm" class="left-btn" icon="/assets/images/logo-acm.png"></cm-button>
+            <cm-button id="btn_ieee" class="right-btn" icon="/assets/images/logo-ieee.png"></cm-button>
           </div>
         `;
 

@@ -30,15 +30,16 @@
 // [MODULE IMPORTS] ===========================================================
 // ============================================================================
 
+import { json_check_type } from "./json.js";
+
+import { AVAILABILITY_REQUEST, runtime_available } from "./runtime.js";
+
 import {
-  AVAILABILITY_REQUEST,
   PROTOCOL_EVENT,
   PROTOCOL_TYPE,
   CModuleError,
-  CProtocol,
-  json_check_type,
-  runtime_available
-} from "./core.js";
+  CProtocol
+} from "./types.js";
 
 // =============================================================================
 // [DATA IMPLEMENTATION] =======================================================
@@ -526,7 +527,7 @@ export class CBroadcastChannelProtocol extends CProtocol {
    * @param {object} params The named parameters.
    * @param {string} params.name The name to give to the protocol.
    * @param {string} params.url The URL to connect this broadcast channel on.
-   * @param {import("./core").CProtocolEventHandler<CBroadcastChannelEvent>} params.rx_handler
+   * @param {import("./types").CProtocolEventHandler<CBroadcastChannelEvent>} params.rx_handler
    * The handler to receive data from the protocol.
    */
   constructor({name, rx_handler, url}) {
@@ -592,7 +593,7 @@ export class CEventSourceProtocol extends CProtocol {
    * Constructor for the protocol.
    * @param {object} params The named parameters.
    * @param {string} params.name The name to give to the protocol.
-   * @param {import("./core").CProtocolEventHandler<CBroadcastChannelEvent>} params.rx_handler
+   * @param {import("./types").CProtocolEventHandler<CBroadcastChannelEvent>} params.rx_handler
    * The protocol handler to receive those events.
    * @param {string} params.url URL of the server sending the events.
    * @param {boolean} [params.with_credentials=false] True to utilize CORS,

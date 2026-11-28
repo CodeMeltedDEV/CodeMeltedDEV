@@ -7,14 +7,16 @@
   },
   "files": [
     "./codemelted_js/async.js",
-    "./codemelted_js/core.js",
     "./codemelted_js/database.js",
     "./codemelted_js/disk.js",
+    "./codemelted_js/json.js",
     "./codemelted_js/hardware.js",
     "./codemelted_js/logger.js",
     "./codemelted_js/math.js",
     "./codemelted_js/network.js",
     "./codemelted_js/storage.js",
+    "./codemelted_js/runtime.js",
+    "./codemelted_js/types.js",
     "./codemelted_js/ui.js",
     "./codemelted_js/index.js"
   ]

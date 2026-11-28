@@ -30,27 +30,24 @@
 // [MODULE IMPORTS] ===========================================================
 // ============================================================================
 
+import { json_check_type } from "./json.js";
+import { LOGGER, logger_log } from "./logger.js";
+
 import {
   AVAILABILITY_REQUEST,
-  CModuleError,
-  CResult,
   EVENT_REQUEST,
-  json_check_type,
   QUERY_REQUEST,
   runtime_available,
   runtime_event,
   runtime_query
-} from "./core.js";
-
-import {
-  LOGGER,
-  logger_log,
-} from "./logger.js";
+} from "./runtime.js";
 
 import {
   storage_get,
   storage_set
 } from "./storage.js";
+
+import { CModuleError, CResult } from "./types.js";
 
 // =============================================================================
 // [DATA IMPLEMENTATION] =======================================================
@@ -1295,7 +1292,7 @@ export class CButton extends CHtmlComponent {
     icon: undefined,
     /** @type {string | undefined} */
     tooltip: undefined,
-    /** @type {import("./core").CEventHandler | undefined} */
+    /** @type {import("./runtime").CEventHandler | undefined} */
     click_handler: undefined,
   };
 
@@ -1304,7 +1301,7 @@ export class CButton extends CHtmlComponent {
    * @param {string} [params.label]
    * @param {string} [params.icon]
    * @param {string} [params.tooltip]
-   * @param {import("./core").CEventHandler} [params.click_handler]
+   * @param {import("./runtime").CEventHandler} [params.click_handler]
    */
   constructor({ label, icon, tooltip, click_handler } = {}) {
     super({
@@ -1631,7 +1628,7 @@ export class CPrintButton extends CButton {
       icon: "🖨️",
       label: "Print",
       tooltip: "Prints the current page",
-      click_handler: async (_ev) => {
+      click_handler: async (/** @type {any} */ _ev) => {
         ui_action({request: ACTION_REQUEST.Print});
       }
     });
@@ -1687,7 +1684,7 @@ export class CShareButton extends CButton {
       icon: "🔗",
       label: "Share",
       tooltip: "Shares the current page",
-      click_handler: async (_ev) => {
+      click_handler: async (/** @type {any} */ _ev) => {
         const title = ui_document({request: DOCUMENT_REQUEST.Title});
         const href = runtime_query({request: QUERY_REQUEST.Href});
         if (runtime_available({request: AVAILABILITY_REQUEST.Share})) {
@@ -3907,7 +3904,7 @@ export async function ui_action({
  * @param {AUDIO_REQUEST} params.request The type of audio we are handling.
  * @param {string} [params.data] The data to playback or empty to stop
  * playing.
- * @param {import("./core").CEventHandler} [params.event_handler] The event handler to help
+ * @param {import("./runtime.js").CEventHandler} [params.event_handler] The event handler to help
  * do post processing of events.
  * @param {boolean} [params.should_loop=false] Signals whether a playback
  * (file only) will repeat until terminated rather than just ending.
