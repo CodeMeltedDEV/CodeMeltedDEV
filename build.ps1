@@ -94,13 +94,13 @@ function main {
     Set-Location $PSScriptRoot/codemelted.rs
     # TODO: Will need to add additional targets when the time comes
     cargo clean
-    cargo test
-    if ($LASTEXITCODE -ne 0) {
-      throw "make_rust - 'cargo test' failed."
-    }
     cargo doc --no-deps
     if ($LASTEXITCODE -ne 0) {
       throw "make_rust - 'cargo doc --no-deps' failed."
+    }
+    cargo test
+    if ($LASTEXITCODE -ne 0) {
+      throw "make_rust - 'cargo test' failed."
     }
     cargo build --release
     if ($LASTEXITCODE -ne 0) {

@@ -26,6 +26,8 @@
 // [MODULE USE STATEMENTS] ====================================================
 // ============================================================================
 
+use serde::{Serialize, de::DeserializeOwned};
+
 use crate::json::{self, CObject};
 
 // ============================================================================
@@ -49,6 +51,22 @@ pub type CModuleCB = fn(response: CModuleResponse);
 
 pub type CModuleRequest = json::CObject;
 
+/// Internal contract implemented by all strongly-typed module request payloads.
+///
+/// Types only need to derive `Serialize` and `Deserialize` and write an empty
+/// `impl IModuleRequest for MyRequest {}` block to inherit JSON conversion.
+pub trait IModuleRequest: Serialize + DeserializeOwned {
+  /// Deserializes a raw `CModuleRequest` into this concrete request struct.
+  fn from_request(obj: CModuleRequest) -> Option<Self> {
+    json::from_value(obj)
+  }
+
+  /// Serializes this request struct back into a raw `CModuleRequest`.
+  fn to_request(&self) -> CModuleRequest {
+    json::to_value(self).unwrap_or_default()
+  }
+}
+
 pub type CModuleFnSupportedSignature = fn(id: CModuleId) -> bool;
 
 pub type CModuleFnRequestSignature = fn(
@@ -60,11 +78,20 @@ pub type CModuleFnRequestSignature = fn(
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CModuleId {
-  Test = 1000,
-}
-impl CModuleId {
-  const ALL: [Self; 1] = [
-    Self::Test,
+  ConsoleAlert = 1000,
+  ConsoleConfirm = 1001,
+  ConsoleChoose = 1002,
+  ConsolePassword = 1003,
+  ConsolePrompt = 1004,
+  ConsoleWriteLn = 1005,
+} impl CModuleId {
+  const ALL: [Self; 6] = [
+    Self::ConsoleAlert,
+    Self::ConsoleConfirm,
+    Self::ConsoleChoose,
+    Self::ConsolePassword,
+    Self::ConsolePrompt,
+    Self::ConsoleWriteLn,
   ];
 
   pub fn from_id(val: u32) -> Option<Self> {

@@ -349,7 +349,7 @@ class CProjectToolbar extends CHtmlComponent {
           <cm-app-sheet
             id="app_sheet_rust"
             icon="/assets/images/icon-rust.png"
-            title="codemelted.rs Library SDK"
+            title="codemelted.rs Library"
           >
             <cm-embedded-frame
               frame_src="/codemelted.rs/codemelted/index.html"

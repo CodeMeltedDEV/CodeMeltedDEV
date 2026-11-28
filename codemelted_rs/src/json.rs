@@ -27,6 +27,7 @@
 // ============================================================================
 
 pub type CObject = serde_json::Value;
+pub use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 // ============================================================================
 // [PUBLIC API] ===============================================================
@@ -48,6 +49,14 @@ pub fn parse(data: &str) -> Option<CObject> {
 
 pub fn stringify(obj: &CObject) -> String {
   obj.to_string()
+}
+
+pub fn from_value<T: DeserializeOwned>(data: CObject) -> Option<T> {
+  serde_json::from_value(data).ok()
+}
+
+pub fn to_value<T: Serialize>(data: &T) -> Option<CObject> {
+  serde_json::to_value(data).ok()
 }
 
 // ============================================================================
