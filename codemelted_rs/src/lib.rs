@@ -54,13 +54,13 @@
 //!   %% 1. INITIALIZATION
 //!   rect rgba(46, 125, 50, 0.12)
 //!     Note over Host,Async: 1. Initialization
-//!     Host->>Lib: init(cb) / ffi::codemelted_init(cb) / tauri::codemelted_init()
+//!     Host->>Lib: init(cb, n) / ffi::codemelted_init(cb, n) / tauri::codemelted_init(n)
 //!     alt FFI callback is null
 //!       Lib-->>Host: ModuleRequestNull
 //!     else Already initialized
 //!       Lib-->>Host: ModuleAlreadyInitialized
 //!     else Valid initialization
-//!       Lib->>Async: init(cb / ffi_bridge_cb / tauri_bridge_cb)
+//!       Lib->>Async: init(cb / bridge_cb, thread_count)
 //!       Async-->>Async: Spawn worker thread pool & bounded sync_channel
 //!       Async-->>Lib: Success
 //!       Lib-->>Host: Success
@@ -206,8 +206,13 @@ pub use types::{
 // [CRATE PUBLIC API] =========================================================
 // ============================================================================
 
-/// Registers a [`CModuleCB`] with this crate. This is required in order for
-/// [`request`] to properly be handled.
+/// Registers a [`CModuleCB`] with this crate and initializes the bounded
+/// worker thread pool. This is required in order for [`request`] to be
+/// handled.
+///
+/// Passing `None` (or `0`) auto-calculates the pool size from available
+/// hardware parallelism (falling back to `4`). Explicit values are clamped to
+/// `1..=256`.
 ///
 /// # Rust Usage
 ///
@@ -219,10 +224,23 @@ pub use types::{
 ///   // Do something with it.
 /// }
 ///
-/// assert_eq!(codemelted::init(my_response), CModuleErrorCode::Success)
+/// // Auto-sized worker pool
+/// assert_eq!(
+///   codemelted::init(my_response, None),
+///   CModuleErrorCode::Success
+/// );
+///
+/// // Or explicitly sized worker pool
+/// // assert_eq!(
+/// //   codemelted::init(my_response, 32),
+/// //   CModuleErrorCode::Success
+/// // );
 /// ```
-pub fn init(cb: CModuleCB) -> CModuleErrorCode {
-  async_io::init(cb)
+pub fn init(
+  cb: CModuleCB,
+  thread_count: impl Into<Option<usize>>,
+) -> CModuleErrorCode {
+  async_io::init(cb, thread_count.into())
 }
 
 /// Carries out requests by inspecting the self-describing [`CModuleRequest`]
@@ -327,6 +345,9 @@ pub mod ffi {
   /// Registers a C-ABI compliant [`CModuleFfiCB`] callback pointer and
   /// initializes the runtime via [`crate::init`].
   ///
+  /// Pass `0` for `thread_count` to auto-calculate the worker pool size from
+  /// available parallelism, or a positive count (clamped to `1..=256`).
+  ///
   /// Returns a [`CModuleErrorCode`] cast as a `u32`.
   ///
   /// # Safety / Lifetime Notes
@@ -338,7 +359,10 @@ pub mod ffi {
   /// - The `*const c_char` passed to `cb` is only valid for the duration of
   ///   the callback invocation; copy the string before returning.
   #[unsafe(no_mangle)]
-  pub extern "C" fn codemelted_init(cb: Option<CModuleFfiCB>) -> u32 {
+  pub extern "C" fn codemelted_init(
+    cb: Option<CModuleFfiCB>,
+    thread_count: usize,
+  ) -> u32 {
     let Some(cb) = cb else {
       return CModuleErrorCode::ModuleRequestNull as u32;
     };
@@ -352,7 +376,8 @@ pub mod ffi {
     *guard = Some(cb);
     drop(guard);
 
-    let status = crate::init(ffi_bridge_cb);
+    let requested_threads = (thread_count > 0).then_some(thread_count);
+    let status = crate::init(ffi_bridge_cb, requested_threads);
     if status != CModuleErrorCode::Success
       && let Ok(mut guard) = ffi_cb_slot().lock()
     {
@@ -410,111 +435,99 @@ pub mod ffi {
 /// <div class="warning">
 ///
 /// **Feature Flag Required:** This module is only compiled when the `tauri`
-/// feature is enabled in `Cargo.toml` (`codemelted = { ..., features = ["tauri"] }`).
+/// feature is enabled in `Cargo.toml`
+/// (`codemelted = { ..., features = ["tauri"] }`).
 ///
 /// </div>
 ///
 /// Completed worker responses are emitted to the WebView on the
 /// `"codemelted://response"` event channel as serialized JSON strings.
-#[cfg(any(feature = "tauri", doc))]
+#[cfg(feature = "tauri")]
+#[cfg_attr(docsrs, doc(cfg(feature = "tauri")))]
 pub mod tauri {
-  #[cfg(feature = "tauri")]
-  mod imp {
-    use std::sync::{
-      Mutex,
-      OnceLock
-    };
+  use std::sync::{
+    Mutex,
+    OnceLock
+  };
 
-    use ::tauri::{
-      AppHandle,
-      Emitter,
-      Runtime
-    };
+  use ::tauri::{
+    AppHandle,
+    Emitter,
+    Runtime
+  };
 
-    use crate::{
-      CModuleErrorCode,
-      CModuleRequest,
-      CModuleResponse
-    };
+  use crate::{
+    CModuleErrorCode,
+    CModuleRequest,
+    CModuleResponse
+  };
 
-    type TauriEmitFn = Box<dyn Fn(String) + Send + Sync>;
+  type TauriEmitFn = Box<dyn Fn(String) + Send + Sync>;
 
-    static TAURI_EMITTER: OnceLock<Mutex<Option<TauriEmitFn>>> = OnceLock::new();
+  static TAURI_EMITTER: OnceLock<Mutex<Option<TauriEmitFn>>> = OnceLock::new();
 
-    fn tauri_emitter_slot() -> &'static Mutex<Option<TauriEmitFn>> {
-      TAURI_EMITTER.get_or_init(|| Mutex::new(None))
-    }
-
-    fn tauri_bridge_cb(response: CModuleResponse) {
-      let Ok(guard) = tauri_emitter_slot().lock() else {
-        return;
-      };
-      if let Some(emit) = guard.as_ref() {
-        emit(response.stringify());
-      }
-    }
-
-    #[::tauri::command]
-    pub fn codemelted_init<R: Runtime>(app: AppHandle<R>) -> u32 {
-      let Ok(mut guard) = tauri_emitter_slot().lock() else {
-        return CModuleErrorCode::ModuleBusy as u32;
-      };
-      if guard.is_some() {
-        return CModuleErrorCode::ModuleAlreadyInitialized as u32;
-      }
-
-      *guard = Some(Box::new(move |payload: String| {
-        let _ = app.emit("codemelted://response", payload);
-      }));
-      drop(guard);
-
-      let status = crate::init(tauri_bridge_cb);
-      if status != CModuleErrorCode::Success
-        && let Ok(mut guard) = tauri_emitter_slot().lock()
-      {
-        *guard = None;
-      }
-      status as u32
-    }
-
-    #[::tauri::command]
-    pub fn codemelted_request(req: CModuleRequest) -> u32 {
-      crate::request(req) as u32
-    }
-
-    #[::tauri::command]
-    pub fn codemelted_shutdown() -> u32 {
-      let status = crate::shutdown();
-      if let Ok(mut guard) = tauri_emitter_slot().lock() {
-        *guard = None;
-      }
-      status as u32
-    }
+  fn tauri_emitter_slot() -> &'static Mutex<Option<TauriEmitFn>> {
+    TAURI_EMITTER.get_or_init(|| Mutex::new(None))
   }
 
-  #[cfg(feature = "tauri")]
-  pub use imp::*;
+  fn tauri_bridge_cb(response: CModuleResponse) {
+    let Ok(guard) = tauri_emitter_slot().lock() else {
+      return;
+    };
+    if let Some(emit) = guard.as_ref() {
+      emit(response.stringify());
+    }
+  }
 
   /// Initializes the CodeMelted worker pool from a Tauri `setup` hook or IPC
   /// command and binds response delivery to the `"codemelted://response"`
   /// WebView event.
-  #[cfg(all(doc, not(feature = "tauri")))]
-  pub fn codemelted_init<R>(_app: R) -> u32 {
-    unreachable!()
+  ///
+  /// Pass `None` (or `0`) for `thread_count` to auto-calculate the worker pool
+  /// size from available hardware parallelism, or a positive count (clamped to
+  /// `1..=256`).
+  #[::tauri::command]
+  pub fn codemelted_init<R: Runtime>(
+    app: AppHandle<R>,
+    thread_count: Option<usize>,
+  ) -> u32 {
+    let Ok(mut guard) = tauri_emitter_slot().lock() else {
+      return CModuleErrorCode::ModuleBusy as u32;
+    };
+    if guard.is_some() {
+      return CModuleErrorCode::ModuleAlreadyInitialized as u32;
+    }
+
+    *guard = Some(Box::new(move |payload: String| {
+      let _ = app.emit("codemelted://response", payload);
+    }));
+    drop(guard);
+
+    let status = crate::init(tauri_bridge_cb, thread_count);
+    if status != CModuleErrorCode::Success
+      && let Ok(mut guard) = tauri_emitter_slot().lock()
+    {
+      *guard = None;
+    }
+    status as u32
   }
 
   /// Submits a [`crate::CModuleRequest`] from the Tauri WebView into the
   /// background worker pool, immediately returning a [`crate::CModuleErrorCode`]
   /// as `u32`.
-  #[cfg(all(doc, not(feature = "tauri")))]
-  pub fn codemelted_request(_req: crate::CModuleRequest) -> u32 {
-    unreachable!()
+  #[::tauri::command]
+  pub fn codemelted_request(req: CModuleRequest) -> u32 {
+    crate::request(req) as u32
   }
 
   /// Shuts down the CodeMelted worker pool and releases the Tauri emitter.
-  #[cfg(all(doc, not(feature = "tauri")))]
+  #[::tauri::command]
   pub fn codemelted_shutdown() -> u32 {
-    unreachable!()
+    let status = crate::shutdown();
+    if let Ok(mut guard) = tauri_emitter_slot().lock() {
+      *guard = None;
+    }
+    status as u32
   }
 }
 

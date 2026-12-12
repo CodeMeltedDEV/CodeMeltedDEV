@@ -26,6 +26,7 @@
 // [MODULE USE STATEMENTS] ====================================================
 // ============================================================================
 
+use std::num::NonZeroUsize;
 use std::panic::AssertUnwindSafe;
 use std::sync::{
   mpsc,
@@ -50,6 +51,10 @@ use crate::types::{
 // [DATA DEFINITION] ==========================================================
 // ============================================================================
 
+const MIN_POOL_SIZE: usize = 1;
+const MAX_POOL_SIZE: usize = 256;
+const FALLBACK_POOL_SIZE: usize = 4;
+
 struct CWorkerJob {
   handler: CModuleFnRequestSignature,
   req: CModuleRequest,
@@ -70,12 +75,22 @@ fn state_slot() -> &'static Mutex<Option<CAsyncState>> {
   STATE.get_or_init(|| Mutex::new(None))
 }
 
+fn resolve_pool_size(thread_count: Option<usize>) -> usize {
+  match thread_count {
+    Some(n) if n > 0 => n.clamp(MIN_POOL_SIZE, MAX_POOL_SIZE),
+    _ => thread::available_parallelism()
+      .map(NonZeroUsize::get)
+      .unwrap_or(FALLBACK_POOL_SIZE),
+  }
+}
+
 // ============================================================================
 // [PUBLIC API] ===============================================================
 // ============================================================================
 
-/// Initializes the bounded worker thread pool and binds the global response callback.
-pub fn init(cb: CModuleCB) -> CModuleErrorCode {
+/// Initializes the bounded worker thread pool and binds the global response
+/// callback.
+pub fn init(cb: CModuleCB, thread_count: Option<usize>) -> CModuleErrorCode {
   let Ok(mut guard) = state_slot().lock() else {
     return CModuleErrorCode::ModuleBusy;
   };
@@ -84,9 +99,7 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
     return CModuleErrorCode::ModuleAlreadyInitialized;
   }
 
-  let size = thread::available_parallelism()
-    .map(|n| n.get())
-    .unwrap_or(4);
+  let size = resolve_pool_size(thread_count);
 
   let (sender, receiver) = mpsc::sync_channel::<CWorkerJob>(size * 4);
   let receiver = Arc::new(Mutex::new(receiver));
@@ -142,7 +155,8 @@ pub fn init(cb: CModuleCB) -> CModuleErrorCode {
   CModuleErrorCode::Success
 }
 
-/// Submits a module request to the bounded worker queue without blocking the caller.
+/// Submits a module request to the bounded worker queue without blocking the
+/// caller.
 pub fn request(
   handler: CModuleFnRequestSignature,
   req: CModuleRequest,
@@ -162,11 +176,14 @@ pub fn request(
   match sender.try_send(CWorkerJob { handler, req }) {
     Ok(()) => CModuleErrorCode::Success,
     Err(mpsc::TrySendError::Full(_)) => CModuleErrorCode::ModuleBusy,
-    Err(mpsc::TrySendError::Disconnected(_)) => CModuleErrorCode::ModuleNotInitialized,
+    Err(mpsc::TrySendError::Disconnected(_)) => {
+      CModuleErrorCode::ModuleNotInitialized
+    }
   }
 }
 
-/// Gracefully drains queued jobs, closes the channel, and joins all worker threads.
+/// Gracefully drains queued jobs, closes the channel, and joins all worker
+/// threads.
 pub fn shutdown() -> CModuleErrorCode {
   let state = match state_slot().lock() {
     Ok(mut guard) => guard.take(),
@@ -190,5 +207,76 @@ pub fn shutdown() -> CModuleErrorCode {
 
 #[cfg(test)]
 mod tests {
+  use std::sync::atomic::{
+    AtomicBool,
+    Ordering
+  };
 
+  use super::*;
+  use crate::json::CObject;
+
+  static HOLD_WORKER: AtomicBool = AtomicBool::new(false);
+
+  fn noop_cb(_response: CModuleResponse) {}
+
+  fn blocking_handler(req: CModuleRequest) -> CModuleResponse {
+    while HOLD_WORKER.load(Ordering::Acquire) {
+      std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    CModuleResponse::ok(req.module_request, None)
+  }
+
+  fn sample_request() -> CModuleRequest {
+    CModuleRequest {
+      request_id: None,
+      module_request: "TestOp".to_string(),
+      data: CObject::Null,
+    }
+  }
+
+  #[test]
+  fn test_resolve_pool_size_bounds() {
+    assert_eq!(resolve_pool_size(Some(1)), 1);
+    assert_eq!(resolve_pool_size(Some(32)), 32);
+    assert_eq!(resolve_pool_size(Some(512)), 256);
+
+    let auto = resolve_pool_size(None);
+    assert!(auto >= 1);
+    assert_eq!(resolve_pool_size(Some(0)), auto);
+  }
+
+  #[test]
+  fn test_single_worker_saturation_returns_module_busy() {
+    let _ = shutdown();
+    HOLD_WORKER.store(true, Ordering::Release);
+
+    assert_eq!(init(noop_cb, Some(1)), CModuleErrorCode::Success);
+
+    // Job 1 is pulled by the single worker and spins while HOLD_WORKER is true.
+    assert_eq!(
+      request(blocking_handler, sample_request()),
+      CModuleErrorCode::Success
+    );
+
+    // Give the worker thread a moment to pull Job 1 out of the channel.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+
+    // Jobs 2..=5 fill the bounded sync_channel (capacity = size * 4 = 4).
+    for _ in 0..4 {
+      assert_eq!(
+        request(blocking_handler, sample_request()),
+        CModuleErrorCode::Success
+      );
+    }
+
+    // Job 6 overflows the queue and must immediately return ModuleBusy.
+    assert_eq!(
+      request(blocking_handler, sample_request()),
+      CModuleErrorCode::ModuleBusy
+    );
+
+    // Release the worker so Jobs 1..=5 complete immediately and shutdown drains.
+    HOLD_WORKER.store(false, Ordering::Release);
+    assert_eq!(shutdown(), CModuleErrorCode::Success);
+  }
 }

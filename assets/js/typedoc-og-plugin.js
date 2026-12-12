@@ -4,7 +4,7 @@ const { JSX, ParameterType } = require("typedoc");
 // 1. CONFIGURATION
 // Ensure this maps perfectly to your production deployment server routing
 // =========================================================================
-const SITE_DOMAIN = "https://js.codemelted.com/";
+const SITE_DOMAIN = "https://codemelted.dev/";
 
 // Represents the first part of the PWA deployment.
 // This will at least get us to online installation.

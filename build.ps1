@@ -93,16 +93,23 @@ function make_rust {
     message "Now building the codemelted_rs crate and dynamic library."
     Push-Location $PSScriptRoot/codemelted_rs
     try {
-      # Build documentation (includes tauri module via #[cfg(any(feature = "tauri", doc))])
-      cargo doc --no-deps
+      # Build documentation (includes tauri module via --all-features)
+      cargo doc --all-features --no-deps
       if ($LASTEXITCODE -ne 0) {
-        throw "make_rust - 'cargo doc --no-deps' failed."
+        throw "make_rust - 'cargo doc --all-features --no-deps' failed."
       }
 
-      # Run unit & doc tests across both default and tauri feature sets
-      cargo test --all-features
+      # Run unit & doc tests with code coverage for the codemelted crate only
+      $devDir = "$PSScriptRoot/dev"
+      $lcovPath = "$devDir/lcov.info"
+      New-Item -Path $devDir -ItemType Directory -Force | Out-Null
+      if (Test-Path $lcovPath -PathType Container) {
+        Remove-Item -Path $lcovPath -Force -Recurse
+      }
+      cargo llvm-cov --package codemelted --all-features --lcov `
+        --output-path $lcovPath
       if ($LASTEXITCODE -ne 0) {
-        throw "make_rust - 'cargo test --all-features' failed."
+        throw "make_rust - 'cargo llvm-cov' failed."
       }
 
       # Build release rlib + cdylib
@@ -112,14 +119,94 @@ function make_rust {
       }
 
       # Stage documentation
-      New-Item -Path "$PSScriptRoot/dev" -ItemType Directory -Force | Out-Null
-      Remove-Item -Path "$PSScriptRoot/dev/codemelted_rs" -Force -Recurse `
+      Remove-Item -Path "$devDir/codemelted_rs" -Force -Recurse `
         -ErrorAction SilentlyContinue
-      Copy-Item -Path "target/doc" -Destination "$PSScriptRoot/dev/codemelted_rs" `
+      Copy-Item -Path "target/doc" -Destination "$devDir/codemelted_rs" `
         -Force -Recurse -ErrorAction Stop
 
+      # Stage grcov HTML coverage report alongside documentation
+      $covDest = "$devDir/codemelted_rs/coverage"
+      New-Item -Path $covDest -ItemType Directory -Force | Out-Null
+      grcov $lcovPath `
+        --source-dir . `
+        --output-type html `
+        --output-path $covDest `
+        --ignore-not-existing
+      if ($LASTEXITCODE -ne 0) {
+        throw "make_rust - 'grcov' failed."
+      }
+
+      # Apply dark theme override to grcov HTML files
+      $darkCss = @"
+<style>
+  html, body, .section, .footer { background-color: #0f172a !important; color: #e2e8f0 !important; }
+  .hero.is-light, .box, .card { background-color: #1e293b !important; color: #e2e8f0 !important; }
+  .has-background-white, .has-background-white-ter, .has-background-white-bis,
+  .has-background-light, .has-background-grey-lighter, .has-background-grey-lightest {
+    background-color: #0b1120 !important;
+    color: #e2e8f0 !important;
+  }
+  .title, .subtitle, .label, strong, th { color: #f8fafc !important; }
+  a { color: #38bdf8 !important; }
+  a:hover { color: #7dd3fc !important; }
+  .table { background-color: #1e293b !important; color: #e2e8f0 !important; }
+  .table td, .table th { border-color: #334155 !important; }
+  .table.is-striped tbody tr:not(.is-selected):nth-child(even) { background-color: #172033 !important; }
+  .table.is-hoverable tbody tr:not(.is-selected):hover { background-color: #26334d !important; }
+
+  /* Source code viewer panel & syntax tokens */
+  pre, code, .code, .source-code {
+    background-color: #0b1120 !important;
+    color: #e2e8f0 !important;
+  }
+  pre span, code span {
+    color: inherit;
+  }
+  /* Brighten muted comment / punctuation tokens */
+  .has-text-grey, .has-text-grey-light, .has-text-grey-lighter, .has-text-grey-dark {
+    color: #94a3b8 !important;
+  }
+  .has-text-dark, .has-text-black {
+    color: #e2e8f0 !important;
+  }
+
+  /* Progress bars in the File column */
+  progress.progress { background-color: #334155 !important; }
+  progress.progress::-webkit-progress-bar { background-color: #334155 !important; }
+  progress.progress.is-warning::-webkit-progress-value { background-color: #d97706 !important; }
+  progress.progress.is-success::-webkit-progress-value { background-color: #16a34a !important; }
+  progress.progress.is-danger::-webkit-progress-value { background-color: #dc2626 !important; }
+
+  /* High-contrast coverage cells (table cells + drill-down lines) */
+  .has-background-warning, .has-background-warning-light {
+    background-color: #78350f !important;
+    color: #fef3c7 !important;
+  }
+  .has-background-success, .has-background-success-light, tr.is-covered, span.is-covered {
+    background-color: #14532d !important;
+    color: #dcfce7 !important;
+  }
+  .has-background-danger, .has-background-danger-light, tr.is-uncovered, span.is-uncovered {
+    background-color: #7f1d1d !important;
+    color: #fee2e2 !important;
+  }
+
+  /* Tags & badges */
+  .tag.is-success { background-color: #15803d !important; color: #f0fdf4 !important; }
+  .tag.is-danger { background-color: #b91c1c !important; color: #fef2f2 !important; }
+  .tag.is-warning { background-color: #92400e !important; color: #fef3c7 !important; }
+</style>
+</head>
+"@
+
+      Get-ChildItem -Path $covDest -Filter "*.html" -Recurse | ForEach-Object {
+        $html = Get-Content -Path $_.FullName -Raw
+        $html = $html -replace '</head>', $darkCss
+        Set-Content -Path $_.FullName -Value $html -NoNewline
+      }
+
       # Stage native dynamic library (cdylib) for PowerShell / FFI consumers
-      $libDir = "$PSScriptRoot/dev/lib"
+      $libDir = "$devDir/lib"
       New-Item -Path $libDir -ItemType Directory -Force | Out-Null
       Get-ChildItem -Path "target/release" -File |
         Where-Object { $_.Name -match '^(lib)?codemelted\.(dylib|so|dll)$' } |
@@ -128,7 +215,7 @@ function make_rust {
       Pop-Location
     }
     message "codemelted_rs build completed."
-  }
+}
 
   # ---------------------------------------------------------------------------
   # [MAIN ENTRY] --------------------------------------------------------------
