@@ -82,7 +82,7 @@ function main {
     $originalProjectMd = Get-Content -Path $projectIndexPath -Raw
     $readmeRaw = (Get-Content -Path "$PSScriptRoot/README.md" -Raw) `
       -replace '(?s)^---\r?\n.*?\r?\n---\r?\n?', '' `
-      -replace '^\s*!\[[^\]]*\]\(/assets/images/logo-codemelted-dev\.png\)\s*\r?\n?', '' `
+      -replace '^\s*!\[[^\]]*\]\((?:https://codemelted\.dev)?/assets/images/logo-codemelted-dev\.png\)\s*\r?\n?', '' `
       -replace 'src="documents/', 'src="../../'
     $mergedProjectMd = $originalProjectMd -replace '<!-- README_CONTENT -->', $readmeRaw
     Set-Content -Path $projectIndexPath -Value $mergedProjectMd -NoNewline

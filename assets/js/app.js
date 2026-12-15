@@ -42,7 +42,7 @@ class CPageHeader extends CHtmlComponent {
       <h1>${title}</h1>
       <center id="center_header">
         <hr>
-        <img style="max-height: 300px; width: 100%;" src="/assets/images/logo-codemelted-dev.png" />
+        <img style="max-width: 780px; max-height: 300px; width: 100%; height: auto;" src="/assets/images/logo-codemelted-dev.png" />
         <div id="github-controls">
           <a aria-label="Follow @CodeMeltedDEV on GitHub" class="github-button" data-color-scheme="no-preference: dark; light: dark; dark: dark;" data-show-count="true" data-size="small" href="https://github.com/CodeMeltedDEV" title="Follow @CodeMeltedDEV on GitHub">CodeMeltedDEV</a>
           <a aria-label="Watch CodeMeltedDEV on GitHub" class="github-button" data-color-scheme="no-preference: dark; light: dark; dark: dark;" data-icon="octicon-eye" data-show-count="true" data-size="small" href="https://github.com/CodeMeltedDEV/CodeMeltedDEV/subscription" title="Watch CodeMeltedDEV on GitHub">Watch</a>

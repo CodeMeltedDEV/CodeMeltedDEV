@@ -5,7 +5,7 @@ const { RendererEvent, MarkdownEvent, JSX, DocumentReflection } = require('typed
 const { Feed } = require('feed');
 
 /**
- * Escapes HTML special characters for safe interpolation in rss/index.html
+ * Escapes HTML special characters for safe interpolation in rss/index.html and cards
  *
  * @param {string} str
  * @returns {string}
@@ -226,6 +226,118 @@ function buildFeedHtml(feedTitle, feedDescription, feedUrl, items) {
 }
 
 /**
+ * Finds the best thumbnail image for an article card:
+ * prefers the first inline article <img> (resolved to media/<file>),
+ * falling back to frontmatter.image or the default logo.
+ */
+function resolveCardThumbnail(model, rawHtml, outputDir) {
+  const inlineImgMatch = rawHtml.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+  if (inlineImgMatch?.[1]) {
+    const rawSrc = inlineImgMatch[1];
+    if (/^https?:\/\//i.test(rawSrc)) return rawSrc;
+    const filename = path.basename(rawSrc.split(/[?#]/)[0]);
+    if (fs.existsSync(path.join(outputDir, 'media', filename))) {
+      return `/media/${filename}`;
+    }
+  }
+
+  const fmImage = model.frontmatter?.image || model.frontmatter?.cover || '';
+  if (fmImage) {
+    if (/^https?:\/\//i.test(fmImage)) return fmImage;
+    const filename = path.basename(fmImage.split(/[?#]/)[0]);
+    if (fs.existsSync(path.join(outputDir, 'media', filename))) {
+      return `/media/${filename}`;
+    }
+  }
+
+  return '/assets/images/logo-codemelted-dev.png';
+}
+
+/**
+ * Builds the filterable responsive card grid HTML + inline filter script.
+ */
+function buildArticlesGridHtml(articleCards) {
+  const tagCounts = new Map();
+  for (const card of articleCards) {
+    for (const tag of card.tags) {
+      tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+    }
+  }
+
+  const sortedEntries = [...tagCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8);
+
+  const filterButtons = [
+    `<button type="button" class="cm-filter-btn is-active" data-filter="all">All (${articleCards.length})</button>`,
+    ...sortedEntries.map(([tag, count]) => {
+      const label = count > 1 ? `${escapeHtml(tag)} (${count})` : escapeHtml(tag);
+      return `<button type="button" class="cm-filter-btn" data-filter="${escapeHtml(tag.toLowerCase())}">${label}</button>`;
+    }),
+  ].join('\n');
+
+  const cardsHtml = articleCards
+    .map((card) => {
+      const tagsAttr = card.tags.map((t) => t.toLowerCase()).join('|');
+      const tagsBadges = card.tags
+        .slice(0, 3)
+        .map((t) => `<span class="cm-blog-tag">${escapeHtml(t)}</span>`)
+        .join('');
+
+      return `
+      <a class="cm-blog-card" href="${escapeHtml(card.href)}" data-tags="${escapeHtml(tagsAttr)}">
+        <div class="cm-blog-card-media">
+          <img src="${escapeHtml(card.thumb)}" alt="${escapeHtml(card.title)}" loading="lazy" />
+        </div>
+        <div class="cm-blog-card-body">
+          <div class="cm-blog-card-meta">
+            <span>${escapeHtml(card.displayDate)}</span>
+          </div>
+          <h3 class="cm-blog-card-title">${escapeHtml(card.title)}</h3>
+          <p class="cm-blog-card-desc">${escapeHtml(card.description)}</p>
+          <div class="cm-blog-card-tags">${tagsBadges}</div>
+        </div>
+      </a>`;
+    })
+    .join('\n');
+
+  return `
+    <section class="cm-blog-section" aria-label="Articles">
+      <div class="cm-blog-toolbar">
+        <div class="cm-blog-filters">${filterButtons}</div>
+        <span class="cm-blog-count" id="cm-blog-count">Showing ${articleCards.length} of ${articleCards.length} articles</span>
+      </div>
+      <div class="cm-blog-grid" id="cm-blog-grid">
+        ${cardsHtml}
+      </div>
+    </section>
+    <script>
+      (function () {
+        const buttons = document.querySelectorAll('.cm-filter-btn');
+        const cards = document.querySelectorAll('.cm-blog-card');
+        const counter = document.getElementById('cm-blog-count');
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            buttons.forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            const filter = btn.getAttribute('data-filter');
+            let visible = 0;
+            cards.forEach((card) => {
+              const tags = (card.getAttribute('data-tags') || '').split('|');
+              const match = filter === 'all' || tags.includes(filter);
+              card.hidden = !match;
+              if (match) visible++;
+            });
+            if (counter) {
+              counter.textContent = 'Showing ' + visible + ' of ' + cards.length + ' articles';
+            }
+          });
+        });
+      })();
+    </script>`;
+}
+
+/**
  * TypeDoc plugin entry point
  *
  * @param {import('typedoc').Application} app
@@ -255,7 +367,7 @@ function load(app) {
     });
   });
 
-  // 2. Generate and write rss/feed.xml and rss/index.html synchronously once rendering completes
+  // 2. Generate RSS feed + inject responsive Articles card grid once rendering completes
   app.renderer.on(RendererEvent.END, (event) => {
     const outputDir = event.outputDirectory;
 
@@ -274,6 +386,7 @@ function load(app) {
 
     /** @type {Array<import('feed').Item>} */
     const items = [];
+    const articleCards = [];
 
     for (const page of event.pages ?? []) {
       const model = page.model;
@@ -310,6 +423,22 @@ function load(app) {
         }
       }
 
+      // Collect card metadata for individual articles under Articles/<slug>/
+      if (/^Articles\/[^/]+\//i.test(page.url)) {
+        const tags = Array.isArray(model.frontmatter?.tags)
+          ? model.frontmatter.tags.map(String)
+          : [];
+        articleCards.push({
+          title: model.name,
+          href: `/${page.url.replace(/index\.html$/, '')}`,
+          displayDate: model.frontmatter?.date || '',
+          description: description,
+          tags: tags,
+          thumb: resolveCardThumbnail(model, rawHtml, outputDir),
+          timestamp: pubDate.getTime(),
+        });
+      }
+
       /** @type {import('feed').Item} */
       const item = {
         title: title,
@@ -342,8 +471,26 @@ function load(app) {
     const htmlPath = path.join(rssDir, 'index.html');
     fs.writeFileSync(htmlPath, buildFeedHtml(feedTitle, feedDescription, feedUrl, items), 'utf-8');
 
+    // Inject card grid and full-width layout class onto root index.html and Articles/index.html
+    articleCards.sort((a, b) => b.timestamp - a.timestamp);
+    const gridHtml = buildArticlesGridHtml(articleCards);
+
+    for (const relLandingPath of ['index.html', path.join('Articles', 'index.html')]) {
+      const targetHtmlPath = path.join(outputDir, relLandingPath);
+      if (fs.existsSync(targetHtmlPath)) {
+        let html = fs.readFileSync(targetHtmlPath, 'utf-8');
+        html = html.replace(/<body([^>]*)>/i, (match, attrs) =>
+          /class=/i.test(attrs)
+            ? `<body${attrs.replace(/class=["']([^"']*)["']/i, 'class="$1 cm-blog-landing"')}>`
+            : `<body${attrs} class="cm-blog-landing">`
+        );
+        html = html.replace('<div id="cm-articles-cards"></div>', gridHtml);
+        fs.writeFileSync(targetHtmlPath, html, 'utf-8');
+      }
+    }
+
     app.logger.info(
-      `Generated RSS feed (${items.length} items) at ${feedPath} and preview at ${htmlPath}`
+      `Generated RSS feed (${items.length} items) and ${articleCards.length} article cards`
     );
   });
 }

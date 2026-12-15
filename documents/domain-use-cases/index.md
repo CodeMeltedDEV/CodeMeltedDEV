@@ -26,7 +26,7 @@ children:
 <cm-page-header title="Domain Use Cases"></cm-page-header>
 
 <center>
-  <img src="models/module/use-case-model.drawio.png" />
+  <img src="models/library/use-case-model.drawio.png" />
   <br><br>
 </center>
 

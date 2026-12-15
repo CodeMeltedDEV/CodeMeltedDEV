@@ -1,8 +1,8 @@
 ---
 title: "Change Log"
-date: 2026-NOV-17
+date: 2026-DEC-14
 author: "Mark Shaffer"
-description: "Reflects the overall updates to the codemelted.js / codemelted.rs libraries and the companion PWA hosting this site."
+description: "Release history and ecosystem milestones across codemelted_js, codemelted_rs, codemelted_pwsh, and the codemelted.dev PWA."
 tags: [Software Engineering, Developer, Programmer, ACM, IEEE]
 image: "https://codemelted.dev/assets/images/logo-codemelted-dev.png"
 twitter_site: "@CodeMeltedDEV"
@@ -10,11 +10,48 @@ twitter_site: "@CodeMeltedDEV"
 
 <cm-page-header title="Change Log"></cm-page-header>
 
-Reflects the overall updates to the `codemelted.js` / `codemelted.rs` libraries and the companion PWA hosting this site.
+Release history and ecosystem milestones across `codemelted_js`, `codemelted_rs`, `codemelted_pwsh`, and the `codemelted.dev` site.
 
-| Version | Description |
-| ------- | ----------- |
-| <a href="https://github.com/CodeMeltedDEV/CodeMeltedDEV/releases/tag/v26.0.1-alpha" target="_blank">v26.0.1-alpha</a> | Defined series of new custom components within the `codemelted.js` module. Added more items to the `codemelted.dev` website to fully prep it for usage. Consolidated assets to the website from the `codemelted.com` website. That is moving towards commercial purposes not sure yet what those will be but thinking about it. Added an RSS feed to the `codemelted.dev` site. Next version will be a refactor of the modules into a more proper project structure to ready it to production quality. <mark>THIS IS TRULY ALPHA. NOT PRODUCTION READY YET.</mark> |
-| <a href="https://github.com/CodeMeltedDEV/CodeMeltedDEV/releases/tag/v26.0.0-alpha" target="_blank">v26.0.0-alpha</a> | Completed the layout of the PWA site. It is installable but with no offline capability just yet. `codemelted.js` is fully coded and generating SDK docs but needs some cleanup. Consider it an alpha release at this point. `codemelted.rs` represents a stub of how the overall interface will be before building out the bindings for the `codemelted.js` module to properly utilize it with TAURI. Once that gets defined, will start building out the `codemelted` CLI native command. <mark>THIS IS TRULY ALPHA. NOT PRODUCTION READY YET.</mark> |
+### Versioning Scheme
+
+Releases follow a calendar-aware semantic scheme aligned with GitHub tags for the `CodeMeltedDEV` ecosystem:
+
+* **`XX` (Year):** Two-digit release year (e.g., `26` for 2026). Incrementing `XX` resets both `Y` and `Z` to `0`.
+* **`Y` (Breaking API):** Incremented on breaking API changes across the libraries. Incrementing `Y` resets `Z` to `0`.
+* **`Z` (Features & Fixes):** Incremented for newly delivered features or bug fixes that preserve existing API compatibility.
+
+## [v26.1.0-alpha](https://github.com/CodeMeltedDEV/CodeMeltedDEV/releases/tag/v26.1.0-alpha) — *December 2026*
+
+Refactored the ecosystem from standalone modules into a unified multi-library architecture (`codemelted_js` + `codemelted_rs`) and launched a frontmatter-driven blog layout on `codemelted.dev`.
+
+* **`codemelted_js`:** Reorganized into a modular zero-bundle ES6 library (`core.js`, `ui.js`, `async.js`, `tauri.js`) and refined custom Shadow DOM Web Components (`<cm-page-header>`, `<cm-page-footer>`).
+* **`codemelted_rs`:** Implemented the configurable `OnceLock` worker thread pool (`async_io.rs`), JSON request/response routing, `console.rs`, `math.rs` (`wasm32`), and dark-themed `grcov` coverage reporting via `build.ps1`.
+* **`codemelted_pwsh`:** Deferred to the next release cycle while core ES6 and Rust plumbing stabilizes.
+* **`codemelted.dev`:** Replaced the static article table with an automated, tag-filterable card grid synced with the RSS feed and TypeDoc API documentation.
+
+> **Status:** Alpha — core architecture is stabilizing, not yet locked for production.
+
+---
+
+## [v26.0.1-alpha](https://github.com/CodeMeltedDEV/CodeMeltedDEV/releases/tag/v26.0.1-alpha) — *November 2026*
+
+Expanded the Web Component suite, consolidated domain assets under `codemelted.dev`, and added automated RSS feed generation ahead of the multi-library refactor.
+
+* **`codemelted_js`:** Defined a new series of custom Shadow DOM components.
+* **`codemelted.dev`:** Consolidated assets from `codemelted.com`, added a custom TypeDoc RSS feed plugin (`/rss/feed.xml`), and prepped site navigation for regular publishing.
+
+> **Status:** Alpha — pre-refactor milestone.
+
+---
+
+## [v26.0.0-alpha](https://github.com/CodeMeltedDEV/CodeMeltedDEV/releases/tag/v26.0.0-alpha) — *October 2026*
+
+Established the initial `codemelted.dev` Progressive Web App shell, baseline `codemelted_js` SDK documentation, and initial `codemelted_rs` interface stubs.
+
+* **`codemelted_js`:** Completed initial SDK implementation and automated TypeDoc API reference generation.
+* **`codemelted_rs`:** Defined initial crate interface stubs in preparation for Tauri IPC bindings and native CLI tooling.
+* **`codemelted.dev`:** Launched the installable PWA site layout (online-first, offline caching deferred).
+
+> **Status:** Alpha — initial ecosystem baseline.
 
 <cm-page-footer></cm-page-footer>
