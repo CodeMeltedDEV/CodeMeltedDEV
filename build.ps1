@@ -71,15 +71,36 @@ function main {
   function make_js {
     message "Now building codemelted_js module."
 
-    # Build the documentation
-    Remove-Item -Path $PSScriptRoot/dev -Force -Recurse `
-      -ErrorAction SilentlyContinue
-    npx typedoc --skipErrorChecking
-    if ($LASTEXITCODE -ne 0) {
-      throw "make_js - 'typedoc --skipErrorChecking' failed."
+    # 1. Stage documents/articles/index.md (stripped of YAML frontmatter) as root landing page
+    $devReadmePath = "$PSScriptRoot/dev-readme.md"
+    $articlesRaw = Get-Content -Path "$PSScriptRoot/documents/articles/index.md" -Raw
+    $articlesBody = $articlesRaw -replace '(?s)^---\r?\n.*?\r?\n---\r?\n?', ''
+    Set-Content -Path $devReadmePath -Value $articlesBody -NoNewline
+
+    # 2. Inject root README.md into documents/about/project/index.md at <!-- README_CONTENT -->
+    $projectIndexPath = "$PSScriptRoot/documents/about/project/index.md"
+    $originalProjectMd = Get-Content -Path $projectIndexPath -Raw
+    $readmeRaw = ((Get-Content -Path "$PSScriptRoot/README.md" -Raw) `
+      -replace '(?s)^---\r?\n.*?\r?\n---\r?\n?', '') `
+      -replace 'src="documents/', 'src="../../'
+    $mergedProjectMd = $originalProjectMd -replace '<!-- README_CONTENT -->', $readmeRaw
+    Set-Content -Path $projectIndexPath -Value $mergedProjectMd -NoNewline
+
+    try {
+      # Build the documentation
+      Remove-Item -Path $PSScriptRoot/dev -Force -Recurse `
+        -ErrorAction SilentlyContinue
+      npx typedoc --skipErrorChecking
+      if ($LASTEXITCODE -ne 0) {
+        throw "make_js - 'typedoc --skipErrorChecking' failed."
+      }
+    } finally {
+      # 3. Always restore documents/about/project/index.md and remove dev-readme.md
+      Set-Content -Path $projectIndexPath -Value $originalProjectMd -NoNewline
+      Remove-Item -Path $devReadmePath -Force -ErrorAction SilentlyContinue
     }
 
-    # Finish up the the prepping of the documentation
+    # Finish up the prepping of the documentation
     Copy-Item $PSScriptRoot/app $PSScriptRoot/dev -Force -Recurse `
       -ErrorAction Stop
     Copy-Item $PSScriptRoot/assets $PSScriptRoot/dev -Force -Recurse `
@@ -89,7 +110,7 @@ function main {
     message "codemelted_js module build completed."
   }
 
-function make_rust {
+  function make_rust {
     message "Now building the codemelted_rs crate and dynamic library."
     Push-Location $PSScriptRoot/codemelted_rs
     try {

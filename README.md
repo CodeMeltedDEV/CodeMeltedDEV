@@ -1,14 +1,3 @@
----
-title: "codemelted.js Project"
-date: 2026-OCT-11
-author: "Mark Shaffer"
-description: "A Software Engineer over engineering two modules for a full stack solution in an AI era. This will allow on delivering on the Sun Microsystems premise utilizing modern tooling without the garbage collector."
-tags: [codemelted.js, ES6 Module, JavaScript, TypeScript, HTML, CSS, Web Worker, full-stack, codemelted.rs, Rust, Native, TAURI, Android, iOS, BSD, Mac, Linux, Windows]
-image: "https://codemelted.dev/assets/images/logo-codemelted-dev.png"
-twitter_site: "@CodeMeltedDEV"
----
-<cm-page-header></cm-page-header>
-
 "Write once, run anywhere (WORA)" was the famous slogan made by Sun Microsystems in 1995. At the time, this technology allowed for easy full stack engineering allowing you to target dedicated workstations and on premise servers. So long as a Java Runtime Environment existed, you could run your code. Java was unable to keep to their slogan as web browsers became more advanced, mobile devices became ubiquitous, and companies no longer required dedicated servers.
 
 So, the CodeMeltedDEV repo is all about a Software Engineer over engineering two modules for a full stack solution in an AI era. This will allow on delivering on the Sun Microsystems premise utilizing modern tooling without the garbage collector.
@@ -85,5 +74,3 @@ Support for this project is appreciated. I am just getting started so follow the
 | <a href="https://www.buymeacoffee.com/codemelteddev"><img src="https://codemelted.dev/assets/images/icon-buy-me-a-coffee.png" height="35px" />Buy Me A Coffee</a> | Direct support for the CodeMeltedDEV website content and services offered.                                                     |
 | <a href="https://github.com/sponsors/CodeMeltedDEV"><img src="https://codemelted.dev/assets/images/icon-github.png" height="35px" /> GitHub Sponsorship</a>       | Direct support for the CodeMeltedDEV repo and module development either through a one time donation or a monthly subscription. |
 | <a href="https://codemelted.dev"><img src="https://codemelted.com/assets/favicon/apple-touch-icon.png" height="35px" /> CodeMeltedDEV PWA</a>                 | The [CodeMeltedDEV PWA Companion](#pwa-companion) for this repo.                                                               |
-
-<cm-page-footer></cm-page-footer>

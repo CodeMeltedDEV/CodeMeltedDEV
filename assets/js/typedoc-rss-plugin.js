@@ -31,7 +31,8 @@ function isExcludedDocument(model) {
   if (
     sourceFile.includes('/documents/about/') ||
     /\/documents\/about\.md$/i.test(sourceFile) ||
-    /\/documents\/articles\.md$/i.test(sourceFile)
+    /\/documents\/articles\.md$/i.test(sourceFile) ||
+    /\/dev-readme\.md$/i.test(sourceFile)
   ) {
     return true;
   }

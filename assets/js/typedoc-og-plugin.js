@@ -123,9 +123,14 @@ module.exports.load = function load(app) {
 
     // 5. EXTRACT INDIVIDUAL DOC PAGE FRONTMATTER (Works for non-readme markdown files)
     const frontmatter = page.model.frontmatter || {};
+    const isRootLanding = page.url === "index.html";
 
-    const finalTitle = frontmatter.title || baseTitle;
-    const finalDescription = frontmatter.description || baseDescription;
+    const finalTitle = isRootLanding
+      ? "Articles — codemelted.dev"
+      : (frontmatter.title || baseTitle);
+    const finalDescription = isRootLanding
+      ? "The one off articles written by CodeMeltedDEV on the topics of Photography / Hiking / Jeeps / Reviews or general software engineering topics that don't fit a main category."
+      : (frontmatter.description || baseDescription);
     const finalImage = frontmatter.image || globalImage;
     const twitterHandle = frontmatter.twitter_site || globalTwitter;
 

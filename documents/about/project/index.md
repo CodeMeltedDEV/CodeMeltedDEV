@@ -18,8 +18,10 @@ children:
 |                    Page                     | Description                                                                         |
 |:-------------------------------------------:|-------------------------------------------------------------------------------------|
 | <a href="./change-log.md">🔀 Change Log</a> | Contains the descriptions of the changes to the modules and the PWA companion site. |
-| <a href="./module-validation.md">📋 Module Validation</a> | Contains the testing results and audits of the `codemelted.js` and codemelted.rs` modules. |
+| <a href="./module-validation.md">📋 Module Validation</a> | Contains the testing results and audits of the `codemelted.js` and `codemelted.rs` modules. |
 
 </center>
+
+<!-- README_CONTENT -->
 
 <cm-page-footer></cm-page-footer>

@@ -10,7 +10,7 @@
   "excludePrivate": true,
   "disableSources": true,
   "darkHighlightTheme": "dark-plus",
-  "readme": "README.md",
+  "readme": "./dev-readme.md",
   "hideGenerator": true,
   "router": "structure-dir",
   "entryPoints": [
