@@ -80,8 +80,9 @@ function main {
     # 2. Inject root README.md into documents/about/project/index.md at <!-- README_CONTENT -->
     $projectIndexPath = "$PSScriptRoot/documents/about/project/index.md"
     $originalProjectMd = Get-Content -Path $projectIndexPath -Raw
-    $readmeRaw = ((Get-Content -Path "$PSScriptRoot/README.md" -Raw) `
-      -replace '(?s)^---\r?\n.*?\r?\n---\r?\n?', '') `
+    $readmeRaw = (Get-Content -Path "$PSScriptRoot/README.md" -Raw) `
+      -replace '(?s)^---\r?\n.*?\r?\n---\r?\n?', '' `
+      -replace '^\s*!\[[^\]]*\]\(/assets/images/logo-codemelted-dev\.png\)\s*\r?\n?', '' `
       -replace 'src="documents/', 'src="../../'
     $mergedProjectMd = $originalProjectMd -replace '<!-- README_CONTENT -->', $readmeRaw
     Set-Content -Path $projectIndexPath -Value $mergedProjectMd -NoNewline
@@ -147,6 +148,7 @@ function main {
 
       # Stage grcov HTML coverage report alongside documentation
       $covDest = "$devDir/codemelted_rs/coverage"
+      Remove-Item -Path $covDest -Force -Recurse -ErrorAction SilentlyContinue
       New-Item -Path $covDest -ItemType Directory -Force | Out-Null
       grcov $lcovPath `
         --source-dir . `
@@ -157,9 +159,28 @@ function main {
         throw "make_rust - 'grcov' failed."
       }
 
+      # Flatten grcov's nested html/ folder directly into coverage/
+      if (Test-Path "$covDest/html") {
+        Get-ChildItem -Path "$covDest/html" -Force | Move-Item -Destination $covDest -Force
+        Remove-Item -Path "$covDest/html" -Force
+      }
+
       # Apply dark theme override to grcov HTML files
       $darkCss = @"
 <style>
+  /* Keep scrolling active while hiding the visual scrollbar */
+  html, body, * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
   html, body, .section, .footer { background-color: #0f172a !important; color: #e2e8f0 !important; }
   .hero.is-light, .box, .card { background-color: #1e293b !important; color: #e2e8f0 !important; }
   .has-background-white, .has-background-white-ter, .has-background-white-bis,

@@ -8,7 +8,7 @@ twitter_site: "@CodeMeltedDEV"
 tags: [Rust, JavaScript, HTML5, CSS3, Modules, TAURI]
 children:
   - change-log.md
-  - module-validation.md
+  - library-validation.md
 ---
 
 <cm-page-header title="Project"></cm-page-header>
@@ -16,9 +16,9 @@ children:
 <center>
 
 |                    Page                     | Description                                                                         |
-|:-------------------------------------------:|-------------------------------------------------------------------------------------|
+|---------------------------------------------|-------------------------------------------------------------------------------------|
 | <a href="./change-log.md">🔀 Change Log</a> | Contains the descriptions of the changes to the modules and the PWA companion site. |
-| <a href="./module-validation.md">📋 Module Validation</a> | Contains the testing results and audits of the `codemelted.js` and `codemelted.rs` modules. |
+| <a href="./library-validation.md">📋 Library Validation</a> | Contains the testing results and audits of the project libraries.   |
 
 </center>
 

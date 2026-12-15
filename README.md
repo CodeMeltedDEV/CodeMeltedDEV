@@ -1,3 +1,5 @@
+![](/assets/images/logo-codemelted-dev.png)
+
 "Write once, run anywhere (WORA)" was the famous slogan made by Sun Microsystems in 1995. At the time, this technology allowed for easy full stack engineering allowing you to target dedicated workstations and on premise servers. So long as a Java Runtime Environment existed, you could run your code. Java was unable to keep to their slogan as web browsers became more advanced, mobile devices became ubiquitous, and companies no longer required dedicated servers.
 
 So, the CodeMeltedDEV repo is all about a Software Engineer over engineering two modules for a full stack solution in an AI era. This will allow on delivering on the Sun Microsystems premise utilizing modern tooling without the garbage collector.
